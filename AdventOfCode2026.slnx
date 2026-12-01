@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="../AoCToolbox/AoCToolbox.csproj" />
   <Project Path="Day1/Day1.csproj" />
+  <Project Path="Day2/Day2.csproj" Id="55aba2f9-fdc9-4035-a488-6f8e01e5f1e7" />
   <Project Path="ScratchPad/ScratchPad.csproj" />
 </Solution>

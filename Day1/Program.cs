@@ -1,6 +1,4 @@
-﻿using AoCToolbox;
-
-Console.WriteLine("--- Day1: Dusty Shed ---");
+﻿Console.WriteLine("--- Day1: Dusty Shed ---");
 
 var numbers = (await File.ReadAllLinesAsync("input.txt")).Select(long.Parse).ToList();
 

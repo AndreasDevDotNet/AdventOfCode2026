@@ -361,3 +361,5 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Advent of Code puzzle inputs (ska inte delas publikt)
+**/Input.txt

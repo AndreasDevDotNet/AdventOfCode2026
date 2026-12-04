@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AoC 2026 i bilder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* VOICE everyday: a hobbyist's puzzle diary, tidy and a little playful
+   IDEA an advent calendar: each day is a door that opens onto that day's machine, running
+   PICTURE the puzzle itself working large: ID bars filling up, a colour ring the robot walks, a forest where squares light up
+   COLOUR pine green band, snow white ground, berry red for part 1 and the current step, frost blue for part 2
+   TYPE Outfit for titles and numbers, Inter for text, JetBrains Mono for programs
+   LAYOUT pine band with title and day doors; picture left (about 60%), readout and controls right; stacks below 820px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1613);--ink:light-dark(#10231d,#e6efea);--muted:light-dark(#53675f,#9cb2a9);--line:light-dark(#d9e4de,#22382f);--panel:light-dark(#f1f7f3,#10201b);--pine:light-dark(#0f3b2e,#082419);--leaf:light-dark(#1f7a5a,#4cbf8f);--berry:light-dark(#cc2c43,#ff6b7d);--frost:light-dark(#2464bd,#6faaff);--snow:#f3faf6}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-inline:max(5vw,16px)}
+.top{background:var(--pine);color:var(--snow);padding-bottom:0}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(32px,5vw,48px)/1.05 Outfit,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.top p{margin:0 0 22px;color:color-mix(in srgb,var(--snow) 78%,transparent);max-width:60ch}
+.doors{display:flex;flex-wrap:wrap;gap:10px}
+.door{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;min-width:150px;padding:10px 16px 12px;border-radius:12px 12px 0 0;color:var(--snow);text-decoration:none;background:color-mix(in srgb,var(--snow) 9%,transparent);border:1px solid color-mix(in srgb,var(--snow) 18%,transparent);border-bottom:0}
+.door b{font:700 30px/1 Outfit,sans-serif}
+.door span{font-size:14px;line-height:1.25}
+.door:hover{background:color-mix(in srgb,var(--snow) 16%,transparent)}
+.door[aria-current=page]{background:var(--bg);color:var(--ink);border-color:var(--bg)}
+.door.locked{opacity:.55;pointer-events:none;border-style:dashed}
+.door:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--frost);outline-offset:2px}
+.day{display:none}
+.day.on{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+h2{font:700 clamp(28px,3.4vw,38px)/1.05 Outfit,sans-serif;letter-spacing:-.02em;margin:0 0 4px}
+.lede{margin:0 0 16px;color:var(--muted)}
+.fig{position:relative;min-height:340px;border-radius:14px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.fig.sq{aspect-ratio:1/1;max-height:76vh;margin-inline:auto;width:100%}
+.fig.wide{height:clamp(340px,52vh,520px)}
+aside{display:grid;gap:16px}
+.read{padding:18px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.big{font:700 clamp(40px,6vw,60px)/1 Outfit,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lbl{font-size:14px;color:var(--muted);margin:0 0 4px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font:600 15px/1.6 Inter,sans-serif;white-space:nowrap;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 40%,transparent)}
+.p1{--c:var(--berry)}.p2{--c:var(--frost)}
+.ans{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:baseline;margin-top:12px}
+.ans dt{font-size:14px;color:var(--muted)}
+.ans dd{margin:0;font:700 20px/1.2 Outfit,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tape{font:500 15px/1.9 "JetBrains Mono",monospace;overflow-wrap:anywhere;margin-top:10px}
+.tape i{font-style:normal;opacity:.45}
+.tape .now{opacity:1;outline:2px solid var(--berry);border-radius:3px;padding:0 1px}
+.tape .done{opacity:.9}
+.ctrl{display:grid;gap:12px;padding:16px 18px;border-radius:14px;border:1px solid var(--line)}
+button,select{font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--leaf)}
+button.go{background:var(--leaf);color:#fff;border-color:var(--leaf);min-width:96px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+label{font-size:14px;color:var(--muted);display:grid;gap:4px}
+input[type=range]{width:100%;accent-color:var(--berry);min-height:32px}
+details{border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+textarea{width:100%;min-height:120px;font:500 14px/1.4 "JetBrains Mono",monospace;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.note{font-size:13px;color:var(--muted);margin:6px 0 0}
+footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+@media(max-width:820px){.day.on{grid-template-columns:minmax(0,1fr)}.door{min-width:0;flex:1 1 120px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="wrap">
+    <h1>AoC 2026 i bilder</h1>
+    <p>Varje lucka visar dagens pussel medan det löses, steg för steg. Exemplen från pusslen är inlagda, och du kan klistra in ditt eget input. Det sparas bara i din webbläsare.</p>
+    <nav class="doors" aria-label="Dagar">
+      <a class="door" href="#dag-1" data-d="1"><b>1</b><span>Dusty Shed</span></a>
+      <a class="door" href="#dag-2" data-d="2"><b>2</b><span>Fulminating Farmland</span></a>
+      <a class="door" href="#dag-3" data-d="3"><b>3</b><span>Foggy Forest</span></a>
+      <a class="door" href="#dag-4" data-d="4"><b>4</b><span>Perilous Pier</span></a>
+      <span class="door locked"><b>5</b><span>Öppnar imorgon</span></span>
+    </nav>
+  </div>
+</header>
+
+<main class="band"><div class="wrap">
+  <section class="day" id="d1">
+    <div>
+      <h2>Dag 1: Dusty Shed</h2>
+      <p class="lede">ID:n räknas ett i taget. Staplarna sorteras efter hur ofta varje ID förekommer: de tre vanligaste är röda och de tre ovanligaste blå.</p>
+      <div class="fig wide"><svg id="s1" role="img" aria-label="Antal förekomster per ID"></svg></div>
+    </div>
+    <aside>
+      <div class="read" id="r1"></div>
+      <div class="ctrl" data-d="1"></div>
+    </aside>
+  </section>
+
+  <section class="day" id="d2">
+    <div>
+      <h2>Dag 2: Fulminating Farmland</h2>
+      <p class="lede">Vägen <b>roygbv</b> upprepas i oändlighet, så den ritas som en ring. Roboten går alltid medurs till nästa waypoint i instruktionens färg.</p>
+      <div class="fig sq"><svg id="s2" role="img" aria-label="Robotens väg runt färgringen"></svg></div>
+    </div>
+    <aside>
+      <div class="read" id="r2"></div>
+      <div class="ctrl" data-d="2"></div>
+    </aside>
+  </section>
+
+  <section class="day" id="d3">
+    <div>
+      <h2>Dag 3: Foggy Forest</h2>
+      <p class="lede">Varje kvadrat med träd i alla fyra hörn tänds när den hittas. Del 1 räknar bara raka kvadrater, del 2 även roterade.</p>
+      <div class="fig sq"><canvas id="c3" role="img" aria-label="Skogen och de kvadrater som hittats"></canvas></div>
+    </div>
+    <aside>
+      <div class="read" id="r3"></div>
+      <div class="ctrl" data-d="3"></div>
+    </aside>
+  </section>
+
+  <section class="day" id="d4">
+    <div>
+      <h2>Dag 4: Perilous Pier</h2>
+      <p class="lede">Om listan har längden p delas streckkoden in i rader med p tecken. Varje kolumn skrivs ut av samma instruktion, så alla kända färger i en kolumn måste vara lika. I del 2 visar varje stapel hur långt en viss längd kom innan den stötte på en konflikt.</p>
+      <div class="fig wide"><canvas id="c4" role="img" aria-label="Streckkoden vikt i olika längder"></canvas></div>
+    </div>
+    <aside>
+      <div class="read" id="r4"></div>
+      <div class="ctrl" data-d="4"></div>
+    </aside>
+  </section>
+</div></main>
+<footer class="band"><div class="wrap">Byggd som komplement till lösningarna i C#. Ingen puzzle-input är inbyggd, bara exemplen från pusseltexterna.</div></footer>
+<span id="probe" hidden></span>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+const probe=$('#probe');
+const col=n=>{probe.style.color=`var(--${n})`;return getComputedStyle(probe).color};
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt=n=>Math.round(n).toLocaleString('sv-SE');
+const C='roygbv';
+const HEX={r:'#e0373f',o:'#ef8a22',y:'#e8b80e',g:'#2e9e57',b:'#2c6bd4',v:'#8a4fd0'};
+const NAME={r:'röd',o:'orange',y:'gul',g:'grön',b:'blå',v:'violett'};
+
+const days={
+1:{
+  presets:{'Exemplet (21 ID:n)':'57 57 55 57 76 78 57 45 43 78 43 76 43 78 57 45 57 76 43 43 76'},
+  base:()=>days[1].max/6,
+  load(t){this.nums=t.split(/\s+/).filter(Boolean).map(Number).filter(Number.isFinite);this.max=this.nums.length},
+  render(p){
+    const n=Math.min(this.max,Math.floor(p)),cnt=new Map(),order=[];
+    for(let i=0;i<n;i++){const v=this.nums[i];if(!cnt.has(v)){cnt.set(v,0);order.push(v)}cnt.set(v,cnt.get(v)+1)}
+    const desc=order.map((id,ix)=>({id,c:cnt.get(id),ix})).sort((a,b)=>b.c-a.c||a.ix-b.ix);
+    const asc=[...desc].sort((a,b)=>a.c-b.c||a.ix-b.ix);
+    const top=desc.slice(0,3),low=asc.slice(0,3),T=new Set(top.map(d=>d.id)),L=new Set(low.map(d=>d.id));
+    const s=$('#s1'),W=s.clientWidth,H=s.clientHeight,m={l:40,r:14,t:34,b:30};
+    if(W<100||H<100)return;
+    const maxC=desc.reduce((a,d)=>Math.max(a,d.c),1),iw=W-m.l-m.r,ih=H-m.t-m.b,bw=iw/Math.max(desc.length,1),gap=bw>6?Math.min(6,bw*.2):0;
+    const step=maxC<=8?1:maxC<=20?2:Math.ceil(maxC/8);
+    let g='';
+    for(let v=0;v<=maxC;v+=step){const y=m.t+ih-ih*v/maxC;g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" style="stroke:var(--line)"/><text x="${m.l-8}" y="${y+4}" text-anchor="end" font-size="13" style="fill:var(--muted)">${v}</text>`}
+    const lab=bw>=26;
+    desc.forEach((d,i)=>{const h=ih*d.c/maxC,x=m.l+i*bw+gap/2,f=T.has(d.id)?'berry':L.has(d.id)?'frost':'leaf';
+      g+=`<rect x="${x}" y="${m.t+ih-h}" width="${Math.max(bw-gap,1)}" height="${h}" rx="${bw>8?3:0}" style="fill:var(--${f})"/>`;
+      if(lab)g+=`<text x="${x+(bw-gap)/2}" y="${H-10}" text-anchor="middle" font-size="13" style="fill:var(--${f==='leaf'?'muted':f})">${esc(d.id)}</text>`});
+    if(!lab&&desc.length){g+=`<text x="${m.l}" y="${H-10}" font-size="13" style="fill:var(--berry)">← vanligast</text><text x="${W-m.r}" y="${H-10}" text-anchor="end" font-size="13" style="fill:var(--frost)">ovanligast →</text>`}
+    g+=`<text x="${m.l}" y="20" font-size="13" style="fill:var(--muted)">antal förekomster · ${desc.length} olika ID:n</text>`;
+    s.innerHTML=g;
+    const prod=a=>a.length===3?fmt(a.reduce((x,d)=>x*d.id,1)):'–';
+    const chips=(a,c)=>a.map(d=>`<span class="chip ${c}">${esc(d.id)} <small>×${d.c}</small></span>`).join('');
+    $('#r1').innerHTML=`<p class="lbl">Läst ${fmt(n)} av ${fmt(this.max)} ID:n${n?`, senast <b>${esc(this.nums[n-1])}</b>`:''}</p>
+      <dl class="ans"><dt>Del 1</dt><dd><div class="row">${chips(top,'p1')}</div></dd><dt></dt><dd class="big" style="color:var(--berry)">${prod(top)}</dd>
+      <dt>Del 2</dt><dd><div class="row">${chips(low,'p2')}</div></dd><dt></dt><dd class="big" style="color:var(--frost);font-size:clamp(30px,4vw,40px)">${prod(low)}</dd></dl>
+      <p class="note">Vid lika antal vinner det ID som dök upp först, precis som GroupBy följt av en stabil sortering i C#.</p>`;
+  }
+},
+2:{
+  parts:true,part:1,
+  presets:{'Exemplet obbvb':'obbvb','roygbv':'roygbv','vbgyor':'vbgyor','vvvvvv':'vvvvvv','Del 2: rybryb':'rybryb','Del 2: vrvbvg':'vrvbvg','Del 2: groovyyoyo':'groovyyoyo'},
+  base:()=>3,
+  load(t){const p=[...t].filter(c=>C.includes(c));this.p1=p;this.p2=p.map((c,i)=>({c,i})).sort((a,b)=>(6-C.indexOf(a.c))%6-(6-C.indexOf(b.c))%6||a.i-b.i).map(o=>o.c);this.setPart()},
+  setPart(){const prog=this.part===2?this.p2:this.p1;let pos=0,cum=0;this.prog=prog;this.steps=prog.map(c=>{const j=C.indexOf(c),d=(j-pos+5)%6+1,s={from:pos,to:j,d,cum};pos=j;cum+=d;return s});this.total=cum;this.max=prog.length},
+  render(p){
+    const s=$('#s2'),W=s.clientWidth,H=s.clientHeight,cx=W/2,cy=H/2,R=Math.max(40,Math.min(W,H)/2-58),nr=Math.max(16,Math.min(26,R/6));
+    if(W<60||H<60)return;
+    const k=Math.min(this.max,Math.floor(p)),st=this.steps[k],f=st?p-k:0;
+    const ease=f<.5?2*f*f:1-((-2*f+2)**2)/2;
+    const u=st?st.from+ease*st.d:(this.steps.length?this.steps[this.max-1].to:0);
+    const at=(q,r=R)=>{const a=(q*60-90)*Math.PI/180;return[cx+r*Math.cos(a),cy+r*Math.sin(a)]};
+    let g=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke-width="10" style="stroke:var(--line)"/>`;
+    for(let t=0;t<36;t++){const[a,b]=at(t/6,R+16);g+=`<circle cx="${a}" cy="${b}" r="2" style="fill:var(--line)"/>`}
+    if(st&&f>0){const a0=(st.from*60-90),a1=(u*60-90),[x0,y0]=at(st.from),[x1,y1]=at(u),big=(a1-a0)>180?1:0;g+=`<path d="M${x0} ${y0} A${R} ${R} 0 ${big} 1 ${x1} ${y1}" fill="none" stroke-width="10" stroke-linecap="round" style="stroke:var(--berry)"/>`}
+    [...C].forEach((c,i)=>{const[x,y]=at(i),tgt=st&&st.to===i;g+=`${tgt?`<circle cx="${x}" cy="${y}" r="${nr+7}" fill="none" stroke-width="3" style="stroke:var(--berry)"/>`:''}<circle cx="${x}" cy="${y}" r="${nr}" fill="${HEX[c]}"/><text x="${x}" y="${y+6}" text-anchor="middle" font-size="18" font-weight="700" fill="#fff" style="stroke:none">${c}</text>`});
+    const[rx,ry]=at(u,R-nr-24);
+    g+=`<g transform="translate(${rx} ${ry})"><rect x="-15" y="-13" width="30" height="24" rx="7" style="fill:var(--ink)"/><circle cx="-6" cy="-2" r="3.2" style="fill:var(--bg)"/><circle cx="6" cy="-2" r="3.2" style="fill:var(--bg)"/><line x1="0" y1="-13" x2="0" y2="-20" stroke-width="2.5" style="stroke:var(--ink)"/><circle cx="0" cy="-22" r="3" style="fill:var(--berry)"/></g>`;
+    const done=st?st.cum:this.total;
+    g+=`<text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="${Math.round(Math.min(56,R/2.6))}" font-family="Outfit" font-weight="700" style="fill:var(--ink)">${fmt(done)}</text><text x="${cx}" y="${cy+30}" text-anchor="middle" font-size="14" style="fill:var(--muted)">steg hittills</text>`;
+    s.innerHTML=g;
+    const a=Math.max(0,k-24),b=Math.min(this.max,k+36);
+    const tape=this.prog.slice(a,b).map((c,i)=>{const j=a+i;return`<i class="${j===k?'now':j<k?'done':''}" style="color:${HEX[c]}">${c}</i>`}).join('');
+    const pc=this.part===2?'frost':'berry';
+    $('#r2').innerHTML=`<p class="lbl">${this.part===2?'Del 2: programmet omsorterat girigt':'Del 1: programmet i given ordning'}</p>
+      <div class="big" style="color:var(--${pc})">${fmt(this.total)}</div>
+      <p class="lbl">totalt avstånd för ${fmt(this.max)} instruktioner</p>
+      ${st?`<div class="row" style="margin-top:10px"><span class="chip ${this.part===2?'p2':'p1'}">${k+1}: ${NAME[C[st.from]]} → ${NAME[C[st.to]]} = ${st.d} steg</span></div>`:'<p class="lbl" style="margin-top:10px">Programmet är klart.</p>'}
+      <div class="tape">${a>0?'… ':''}${tape}${b<this.max?' …':''}</div>`;
+  }
+},
+3:{
+  parts:true,part:1,
+  presets:{
+    '5×5 fullt med träd':'#####\n#####\n#####\n#####\n#####',
+    '7×7 fullt med träd':'#######\n#######\n#######\n#######\n#######\n#######\n#######',
+    'Gitter 3×3':'#.#.#\n.....\n#.#.#\n.....\n#.#.#',
+    'Blandad karta':'#.###\n.##.#\n##.##\n.#.#.\n.##.#',
+    'Roterade kvadrater':'..#....\n....#..\n.#....#\n...#...\n#....#.\n..#....\n....#..'},
+  base:()=>Math.max(1,days[3].max/8),
+  load(t){
+    const rows=t.split(/\r?\n/).map(r=>r.trim()).filter(Boolean);this.h=rows.length;this.w=rows.reduce((a,r)=>Math.max(a,r.length),0);
+    const w=this.w,h=this.h,g=new Uint8Array(w*h),trees=[];
+    rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==='#'){g[y*w+x]=1;trees.push([x,y])}});
+    this.trees=trees;const has=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&g[y*w+x]===1;
+    const q1=[];for(const[x,y]of trees)for(let k=1;x+k<w&&y+k<h;k++)if(has(x+k,y)&&has(x,y+k)&&has(x+k,y+k))q1.push([[x,y],[x+k,y],[x+k,y+k],[x,y+k]]);
+    const q2=[];for(const[ax,ay]of trees)for(const[bx,by]of trees){const dx=bx-ax,dy=by-ay;if(dx>0&&dy>=0&&has(bx-dy,by+dx)&&has(ax-dy,ay+dx))q2.push([[ax,ay],[bx,by],[bx-dy,by+dx],[ax-dy,ay+dx]])}
+    this.q={1:q1,2:q2};this.setPart()},
+  setPart(){this.sq=this.q[this.part];this.max=this.sq.length},
+  render(p){
+    const cv=$('#c3'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+    if(W<60||H<60||!this.w)return;
+    if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+    const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+    const pad=16,cs=Math.min((W-2*pad)/this.w,(H-2*pad)/this.h),ox=(W-cs*this.w)/2,oy=(H-cs*this.h)/2,P=([a,b])=>[ox+(a+.5)*cs,oy+(b+.5)*cs];
+    const leaf=col('leaf'),line=col('line'),pc=col(this.part===2?'frost':'berry'),ink=col('ink');
+    if(cs>=12){x.fillStyle=line;for(let b=0;b<this.h;b++)for(let a=0;a<this.w;a++){x.beginPath();x.arc(ox+(a+.5)*cs,oy+(b+.5)*cs,1.6,0,7);x.fill()}}
+    x.fillStyle=leaf;
+    for(const t of this.trees){const[X,Y]=P(t);if(cs>=12){const r=cs*.36;x.beginPath();x.moveTo(X,Y-r);x.lineTo(X+r*.8,Y+r*.7);x.lineTo(X-r*.8,Y+r*.7);x.closePath();x.fill()}else x.fillRect(X-cs*.35,Y-cs*.35,cs*.7,cs*.7)}
+    const n=Math.min(this.max,Math.floor(p));
+    x.lineJoin='round';x.strokeStyle=pc;x.globalAlpha=Math.max(.06,Math.min(.35,30/Math.max(n,1)));x.lineWidth=Math.max(1,cs*.08);
+    for(let i=0;i<n-1;i++){const s=this.sq[i];x.beginPath();s.forEach((c,j)=>{const[X,Y]=P(c);j?x.lineTo(X,Y):x.moveTo(X,Y)});x.closePath();x.stroke()}
+    x.globalAlpha=1;const cur=n>0?this.sq[n-1]:null;
+    if(cur){x.beginPath();cur.forEach((c,j)=>{const[X,Y]=P(c);j?x.lineTo(X,Y):x.moveTo(X,Y)});x.closePath();x.globalAlpha=.18;x.fillStyle=pc;x.fill();x.globalAlpha=1;x.lineWidth=Math.max(2.5,cs*.14);x.stroke();
+      x.fillStyle=pc;for(const c of cur){const[X,Y]=P(c);x.beginPath();x.arc(X,Y,Math.max(3.5,cs*.22),0,7);x.fill()}}
+    let straight=0,rot=0;for(let i=0;i<n;i++){const s=this.sq[i];s[0][1]===s[1][1]?straight++:rot++}
+    const dx=cur?cur[1][0]-cur[0][0]:0,dy=cur?cur[1][1]-cur[0][1]:0;
+    $('#r3').innerHTML=`<p class="lbl">${this.part===2?'Del 2: alla rotationer':'Del 1: bara raka kvadrater'}</p>
+      <div class="big" style="color:var(--${this.part===2?'frost':'berry'})">${fmt(n)}</div>
+      <p class="lbl">av ${fmt(this.max)} kvadrater · ${fmt(this.trees.length)} träd på ${this.w}×${this.h}</p>
+      ${this.part===2?`<div class="row" style="margin-top:10px"><span class="chip p1">raka ${fmt(straight)}</span><span class="chip p2">roterade ${fmt(rot)}</span></div>`:''}
+      ${cur?`<p class="note">Senaste: hörn (${cur[0]}) med sidvektor (${dx}, ${dy}), sidlängd ${dy?`√${dx*dx+dy*dy}`:dx}.</p>`:''}`;
+    void ink;
+  }
+},
+4:{
+  parts:true,part:1,
+  presets:{
+    'Exemplet (6 streckkoder)':'rgbrgbrgbr\n?rv\no??v???y\n??bg?v??\n??b?????\n???',
+    'Del 2-exemplet':'rro??\n?g\n?g???\n??r?????\n??g?\n??\nyy?v?o\n???v\nb?g??\n?y??v?or\n????r?o\n??\n?????\n?r??v?r'},
+  base:()=>days[4].part===2?Math.max(2,days[4].max/8):Math.max(.6,days[4].max/12),
+  fit(s,p){const sl=new Array(p).fill(null);for(let i=0;i<s.length;i++){const c=s[i];if(c==='?')continue;const j=i%p;if(sl[j]===null)sl[j]=c;else if(sl[j]!==c)return{ok:false,at:i,col:j,sl}}return{ok:true,at:s.length,sl}},
+  min(s){for(let p=1;p<=s.length;p++){const r=this.fit(s,p);if(r.ok)return{p,sl:r.sl}}return{p:0,sl:[]}},
+  load(t){
+    this.lines=t.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);this.big=this.lines.join('');
+    this.ans=this.lines.map(s=>this.min(s).p);this.pre=[0];for(const a of this.ans)this.pre.push(this.pre[this.pre.length-1]+a);
+    const m=this.min(this.big);this.bigP=m.p;this.bigSl=m.sl;this.reach=[];for(let q=1;q<=m.p;q++)this.reach.push(this.fit(this.big,q).at);
+    this.setPart()},
+  setPart(){this.max=this.part===2?this.bigP:this.lines.length},
+  render(p){
+    const cv=$('#c4'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+    if(W<60||H<60||!this.max)return;
+    if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+    const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+    const line=col('line'),muted=col('muted'),berry=col('berry'),leaf=col('leaf'),frost=col('frost'),ink=col('ink'),pad=18;
+    x.textBaseline='middle';x.textAlign='center';
+    const swatch=(s)=>s.map(c=>`<i style="color:${c?HEX[c]:'var(--muted)'}">${c||'·'}</i>`).join('');
+    if(this.part===1){
+      const k=Math.min(this.max-1,Math.floor(p)),s=this.lines[k],ans=this.ans[k],n=s.length;
+      const cell=(c,X,Y,cs)=>{x.fillStyle=c==='?'?line:HEX[c];x.fillRect(X+1,Y+1,cs-2,cs-2);if(cs>=16){x.fillStyle=c==='?'?muted:'#fff';x.font=`700 ${Math.round(cs*.5)}px Inter,sans-serif`;x.fillText(c,X+cs/2,Y+cs/2+1)}};
+      let cs=Math.min(30,(W-2*pad)/Math.max(n,1));
+      const need=c=>{let x0=pad,y0=pad+c+40,rh=0;for(let q=1;q<=ans;q++){const bw=q*c,bh=Math.ceil(n/q)*c;if(x0+bw>W-pad){x0=pad;y0+=rh+36;rh=0}x0+=bw+22;rh=Math.max(rh,bh)}return y0+rh+30};
+      while(cs>6&&need(cs)>H)cs-=1;
+      x.font='13px Inter,sans-serif';x.fillStyle=muted;x.textAlign='left';x.fillText(`Streckkod ${k+1}`,pad,pad+6);x.textAlign='center';
+      for(let i=0;i<n;i++)cell(s[i],pad+i*cs,pad+16,cs);
+      let x0=pad,y0=pad+cs+40,rh=0;
+      for(let q=1;q<=ans;q++){
+        const r=this.fit(s,q),rows=Math.ceil(n/q),bw=q*cs,bh=rows*cs;
+        if(x0+bw>W-pad){x0=pad;y0+=rh+36;rh=0}
+        for(let i=0;i<n;i++)cell(s[i],x0+(i%q)*cs,y0+Math.floor(i/q)*cs,cs);
+        x.lineWidth=3;
+        if(r.ok){x.strokeStyle=leaf;x.strokeRect(x0-2,y0-2,bw+4,bh+4)}
+        else{x.strokeStyle=berry;x.strokeRect(x0+r.col*cs,y0,cs,bh);x.strokeRect(x0+(r.at%q)*cs+3,y0+Math.floor(r.at/q)*cs+3,cs-6,cs-6)}
+        x.font='600 13px Inter,sans-serif';x.fillStyle=r.ok?leaf:berry;x.fillText(`${q} ${r.ok?'✓':'✗'}`,x0+bw/2,y0+bh+14);
+        x0+=bw+22;rh=Math.max(rh,bh);
+      }
+      const done=Math.min(this.max,Math.floor(p)),m=this.min(s);
+      $('#r4').innerHTML=`<p class="lbl">Del 1: minsta antal instruktioner per streckkod</p>
+        <div class="big" style="color:var(--berry)">${fmt(this.pre[done])}</div>
+        <p class="lbl">summa för ${fmt(done)} av ${fmt(this.max)} streckkoder · totalt ${fmt(this.pre[this.max])}</p>
+        <div class="row" style="margin-top:10px"><span class="chip p1">streckkod ${k+1}: ${ans} instruktioner</span></div>
+        <div class="tape">${swatch(m.sl)}</div>
+        <p class="note">En prick betyder att instruktionen aldrig syns i någon känd ruta, så vilken färg som helst fungerar.</p>`;
+    }else{
+      const q=Math.min(this.max,Math.floor(p)),n=this.big.length,m={l:56,r:14,t:28,b:34},iw=W-m.l-m.r,ih=H-m.t-m.b,bw=iw/this.max;
+      x.font='13px Inter,sans-serif';x.lineWidth=1;
+      for(const f of[0,.5,1]){const y=m.t+ih-ih*f;x.strokeStyle=line;x.beginPath();x.moveTo(m.l,y);x.lineTo(W-m.r,y);x.stroke();x.fillStyle=muted;x.textAlign='right';x.fillText(fmt(n*f),m.l-8,y)}
+      x.textAlign='left';x.fillText('position där första konflikten hittades',m.l,12);
+      for(let j=0;j<q;j++){const h=ih*this.reach[j]/n,last=j===q-1,ok=this.reach[j]===n;x.fillStyle=ok?frost:last?berry:leaf;x.globalAlpha=ok||last?1:.55;x.fillRect(m.l+j*bw,m.t+ih-h,Math.max(bw-(bw>4?1:0),1),h)}
+      x.globalAlpha=1;x.fillStyle=muted;x.textAlign='left';x.fillText('längd 1',m.l,H-14);x.textAlign='right';x.fillText(`längd ${fmt(this.max)}`,W-m.r,H-14);
+      const r=q?this.reach[q-1]:0,ok=q===this.max;
+      $('#r4').innerHTML=`<p class="lbl">Del 2: hela dokumentet som en enda streckkod</p>
+        <div class="big" style="color:var(--frost)">${ok?fmt(this.bigP):fmt(q)}</div>
+        <p class="lbl">${ok?`instruktioner räcker för alla ${fmt(n)} tecken`:`längder testade av ${fmt(this.max)}`}</p>
+        ${q&&!ok?`<div class="row" style="margin-top:10px"><span class="chip p1">längd ${fmt(q)} stoppade vid tecken ${fmt(r)}</span></div>`:''}
+        ${ok?`<div class="tape">${swatch(this.bigSl.slice(0,72))}${this.bigSl.length>72?' …':''}</div>`:''}`;
+    }
+    void ink;
+  }
+}};
+
+let cur=null;
+const mul=v=>2**((v-50)/16.6);
+for(const [id,d] of Object.entries(days)){
+  const el=$(`.ctrl[data-d="${id}"]`),saved=store.get('aoc26-input-'+id),opts=Object.keys(d.presets);
+  el.innerHTML=`${d.parts?`<div class="seg" role="group" aria-label="Del"><button id="pa${id}" aria-pressed="true">Del 1</button><button id="pb${id}" aria-pressed="false">Del 2</button></div>`:''}
+    <div class="row"><button class="go" id="go${id}">Spela</button><button id="st${id}" aria-label="Ett steg framåt">Steg</button><button id="rs${id}">Börja om</button><button id="en${id}">Till svaret</button></div>
+    <label>Position<input type="range" id="sc${id}" min="0" step="any"></label>
+    <label>Hastighet<input type="range" id="sp${id}" min="0" max="100" value="50"></label>
+    <label>Data<select id="pr${id}">${saved?'<option value="__mine">Mitt input</option>':''}${opts.map(o=>`<option>${esc(o)}</option>`).join('')}</select></label>
+    <details><summary>Använd ditt eget input</summary><textarea id="tx${id}" spellcheck="false" placeholder="Klistra in ditt input här"></textarea>
+    <div class="row" style="margin-top:8px"><button id="us${id}">Använd</button><button id="cl${id}">Glöm mitt input</button></div><p class="note">Sparas bara i den här webbläsaren och skickas ingenstans.</p></details>`;
+  d.p=0;d.playing=false;d.speed=1;
+  d.sync=()=>{const sc=$('#sc'+id);sc.max=d.max;sc.value=d.p;$('#go'+id).textContent=d.playing?'Pausa':'Spela';if(d.parts){$('#pa'+id).setAttribute('aria-pressed',d.part===1);$('#pb'+id).setAttribute('aria-pressed',d.part===2)}};
+  d.draw=()=>{if($('#d'+id).classList.contains('on'))d.render(d.p);d.sync()};
+  d.use=t=>{d.load(t);d.p=reduced?d.max:Math.floor(d.max*.35);d.playing=!reduced&&d.max>0;d.draw()};
+  const pick=()=>{const v=$('#pr'+id).value;d.use(v==='__mine'?(store.get('aoc26-input-'+id)||''):d.presets[v])};
+  $('#pr'+id).onchange=pick;
+  $('#go'+id).onclick=()=>{if(d.p>=d.max)d.p=0;d.playing=!d.playing;d.sync()};
+  $('#st'+id).onclick=()=>{d.playing=false;d.p=Math.min(d.max,Math.floor(d.p)+1);d.draw()};
+  $('#rs'+id).onclick=()=>{d.playing=false;d.p=0;d.draw()};
+  $('#en'+id).onclick=()=>{d.playing=false;d.p=d.max;d.draw()};
+  $('#sc'+id).oninput=e=>{d.playing=false;d.p=+e.target.value;d.draw()};
+  $('#sp'+id).oninput=e=>{d.speed=mul(+e.target.value)};
+  if(d.parts){$('#pa'+id).onclick=()=>{d.part=1;d.setPart();d.p=0;d.playing=!reduced;d.draw()};$('#pb'+id).onclick=()=>{d.part=2;d.setPart();d.p=0;d.playing=!reduced;d.draw()}}
+  $('#us'+id).onclick=()=>{const t=$('#tx'+id).value.trim();if(!t)return;store.set('aoc26-input-'+id,t);const s=$('#pr'+id);if(!s.querySelector('[value="__mine"]'))s.insertAdjacentHTML('afterbegin','<option value="__mine">Mitt input</option>');s.value='__mine';pick()};
+  $('#cl'+id).onclick=()=>{store.set('aoc26-input-'+id,null);$('#tx'+id).value='';const o=$('#pr'+id).querySelector('[value="__mine"]');if(o){o.remove();pick()}};
+  pick();d.playing=false;
+}
+
+const route=()=>{const m=/^#dag-(\d+)$/.exec(location.hash),id=m&&days[m[1]]?m[1]:'4';
+  document.querySelectorAll('.day').forEach(s=>s.classList.toggle('on',s.id==='d'+id));
+  document.querySelectorAll('.door[data-d]').forEach(a=>a.dataset.d===id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  if(cur&&cur!==days[id])cur.playing=false;cur=days[id];cur.playing=!reduced&&cur.p<cur.max;cur.draw()};
+addEventListener('hashchange',route);
+
+const ro=new ResizeObserver(()=>cur&&cur.draw());
+document.querySelectorAll('.fig').forEach(f=>ro.observe(f));
+const mo=new MutationObserver(()=>cur&&cur.draw());
+mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>cur&&cur.draw());
+
+let last=0;
+const tick=t=>{const dt=Math.min(.1,(t-last)/1000||0);last=t;
+  if(cur&&cur.playing&&cur.max>0){cur.p=Math.min(cur.max,cur.p+cur.base()*cur.speed*dt);if(cur.p>=cur.max)cur.playing=false;cur.draw()}
+  requestAnimationFrame(tick)};
+route();requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>

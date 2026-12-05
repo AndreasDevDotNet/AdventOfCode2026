@@ -8,7 +8,6 @@ var buttons = (await File.ReadAllTextAsync("Input.txt"))
 Console.WriteLine($"Part 1: {Reachable(3).Sum()}");
 Console.WriteLine($"Part 2: {Reachable(int.MaxValue).Sum()}");
 
-// BFS nivå för nivå: en nivå per knapptryck. Tal över 9999 kastas (knappen gör inget).
 HashSet<long> Reachable(int maxPresses)
 {
     var seen = new HashSet<long> { 0 };
@@ -26,5 +25,5 @@ static long Push(long n, string button) => button switch
     ['/', .. var k] => n / long.Parse(k),
     [var from, '-', '>', var to] => long.Parse(n.ToString().Replace(from, to)),
     [var digit] => n * 10 + (digit - '0'),
-    _ => throw new ArgumentException($"Okänd knapp: {button}")
+    _ => throw new ArgumentException($"Unknown button: {button}")
 };

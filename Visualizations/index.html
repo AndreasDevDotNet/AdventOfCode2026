@@ -83,7 +83,8 @@ svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
       <a class="door" href="#dag-2" data-d="2"><b>2</b><span>Fulminating Farmland</span></a>
       <a class="door" href="#dag-3" data-d="3"><b>3</b><span>Foggy Forest</span></a>
       <a class="door" href="#dag-4" data-d="4"><b>4</b><span>Perilous Pier</span></a>
-      <span class="door locked"><b>5</b><span>Öppnar imorgon</span></span>
+      <a class="door" href="#dag-5" data-d="5"><b>5</b><span>Rhythmic Factory</span></a>
+      <span class="door locked"><b>6</b><span>Öppnar imorgon</span></span>
     </nav>
   </div>
 </header>
@@ -134,6 +135,18 @@ svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
     <aside>
       <div class="read" id="r4"></div>
       <div class="ctrl" data-d="4"></div>
+    </aside>
+  </section>
+
+  <section class="day" id="d5">
+    <div>
+      <h2>Dag 5: Rhythmic Factory</h2>
+      <p class="lede">Skärmen visar 0–9999, så varje tal är en ruta i ett 100×100-rutnät: raden är hundratalen och kolumnen de två sista siffrorna. Sökningen går ett knapptryck i taget, och rutorna tänds i den ordning talen nås. Den senaste nivån är röd. Klicka på en tänd ruta för att se den kortaste knappföljden dit.</p>
+      <div class="fig sq"><canvas id="c5" role="img" aria-label="Tal som går att nå med mikrovågsugnens knappar" style="cursor:crosshair"></canvas></div>
+    </div>
+    <aside>
+      <div class="read" id="r5"></div>
+      <div class="ctrl" data-d="5"></div>
     </aside>
   </section>
 </div></main>
@@ -325,6 +338,69 @@ const days={
     }
     void ink;
   }
+},
+5:{
+  parts:true,part:1,
+  presets:{
+    'Exemplet':'[9] [*9] [/2] [1->9] [oct] [bksp]',
+    'Dubbla och halvera':'[1] [*2] [/2] [bksp]',
+    'Siffror och byten':'[1] [2] [1->7] [bksp]'},
+  base:()=>Math.max(2,days[5].max/8),
+  push(n,b){
+    let m;
+    if(b==='oct')return Number(n.toString(8));
+    if(b==='bksp')return Math.floor(n/10);
+    if((m=/^\*(\d+)$/.exec(b)))return n*Number(m[1]);
+    if((m=/^\/(\d+)$/.exec(b)))return Number(m[1])?Math.floor(n/Number(m[1])):null;
+    if((m=/^(\d+)->(\d+)$/.exec(b)))return Number(String(n).split(m[1]).join(m[2]));
+    if(/^\d+$/.test(b))return Number(String(n)+b);
+    return null},
+  // BFS nivå för nivå; info håller djup, föregångare och knapp så att kortaste vägen kan visas.
+  search(maxD,cap){
+    const info=new Map([[0,{d:0,from:null,b:null,i:0}]]),order=[0];let lvl=[0];
+    for(let d=1;d<=maxD&&lvl.length;d++){const nx=[];
+      for(const n of lvl)for(const b of this.btn){const m=this.push(n,b);
+        if(m==null||!Number.isSafeInteger(m)||(cap&&m>9999)||info.has(m))continue;
+        info.set(m,{d,from:n,b,i:order.length});order.push(m);nx.push(m)}
+      lvl=nx}
+    const pre=[0];for(const v of order)pre.push(pre[pre.length-1]+v);
+    return{info,order,pre}},
+  load(t){this.btn=[...t.matchAll(/\[([^\]]+)\]/g)].map(m=>m[1].trim());this.r={1:this.search(3,false),2:this.search(Infinity,true)};this.setPart()},
+  setPart(){this.res=this.r[this.part];this.max=this.res.order.length;this.sel=null},
+  path(v){const R=this.res,out=[];while(v!=null){const f=R.info.get(v);out.push({v,b:f.b});v=f.from}return out.reverse()},
+  render(p){
+    const cv=$('#c5'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+    if(W<60||H<60||!this.res)return;
+    if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+    const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+    const R=this.res,n=Math.min(this.max,Math.floor(p)),line=col('line'),muted=col('muted'),leaf=col('leaf'),berry=col('berry'),ink=col('ink'),bg=col('bg');
+    const pl=44,pt=28,pr=12,cs=Math.min(W-pl-pr,H-pt-pr)/100,ox=pl+((W-pl-pr)-cs*100)/2,oy=pt;
+    this.geo={ox,oy,cs};
+    x.fillStyle=line;x.globalAlpha=.45;x.fillRect(ox,oy,cs*100,cs*100);x.globalAlpha=1;
+    x.font='12px Inter,sans-serif';x.fillStyle=muted;x.textBaseline='middle';
+    x.textAlign='center';for(const c of[0,50,99])x.fillText(String(c),ox+(c+.5)*cs,oy-12);
+    x.textAlign='right';for(const r of[0,50,99])x.fillText(String(r*100),ox-6,oy+(r+.5)*cs);
+    const curD=n?R.info.get(R.order[n-1]).d:0,g=cs>=5?.6:0;let out=0;
+    for(let i=0;i<n;i++){const v=R.order[i];if(v>9999){out++;continue}
+      const d=R.info.get(v).d;
+      if(d===curD){x.fillStyle=berry;x.globalAlpha=1}else{x.fillStyle=leaf;x.globalAlpha=.3+.7*d/Math.max(curD-1,1)}
+      x.fillRect(ox+(v%100)*cs+g/2,oy+Math.floor(v/100)*cs+g/2,cs-g,cs-g)}
+    x.globalAlpha=1;
+    const sel=this.sel!=null&&R.info.has(this.sel)&&R.info.get(this.sel).i<n?this.sel:null,tgt=sel??(n?R.order[n-1]:null);
+    const way=tgt==null?[]:this.path(tgt),cen=v=>[ox+(v%100+.5)*cs,oy+(Math.floor(v/100)+.5)*cs];
+    const shown=way.filter(s=>s.v<=9999);
+    if(shown.length>1){x.strokeStyle=ink;x.lineWidth=2;x.lineJoin='round';x.beginPath();shown.forEach((s,j)=>{const[X,Y]=cen(s.v);j?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke()}
+    for(const s of shown){const[X,Y]=cen(s.v);x.beginPath();x.arc(X,Y,Math.max(3.5,cs*.55),0,7);x.fillStyle=ink;x.fill();x.lineWidth=1.5;x.strokeStyle=bg;x.stroke()}
+    const pc=this.part===2?'frost':'berry';
+    const steps=way.map((s,j)=>j?`<i>[${esc(s.b)}]</i> <b>${esc(s.v)}</b>`:`<b>${esc(s.v)}</b>`).join(' ');
+    $('#r5').innerHTML=`<p class="lbl">${this.part===2?'Del 2: hur många tryck som helst, högst fyra siffror':'Del 1: högst tre knapptryck'}</p>
+      <div class="big" style="color:var(--${pc})">${fmt(R.pre[n])}</div>
+      <p class="lbl">summa av ${fmt(n)} av ${fmt(this.max)} tal · ${n?`knapptryck ${curD}`:'inget tryck än'}</p>
+      ${out?`<p class="note">${fmt(out)} av talen är större än 9999 och syns inte i rutnätet.</p>`:''}
+      ${tgt!=null?`<p class="lbl" style="margin-top:12px">${sel!=null?'Vald ruta':'Senast hittat'}: kortaste vägen till <b>${esc(tgt)}</b>, ${way.length-1} tryck</p><div class="tape">${steps}</div>`:''}
+      <div class="row" style="margin-top:12px">${this.btn.map(b=>`<span class="chip ${this.part===2?'p2':'p1'}">[${esc(b)}]</span>`).join('')}</div>
+      <p class="note">Klicka på en tänd ruta för att se hur du når den. Klicka utanför rutnätet för att följa det senaste talet igen.</p>`;
+  }
 }};
 
 let cur=null;
@@ -356,7 +432,10 @@ for(const [id,d] of Object.entries(days)){
   pick();d.playing=false;
 }
 
-const route=()=>{const m=/^#dag-(\d+)$/.exec(location.hash),id=m&&days[m[1]]?m[1]:'4';
+$('#c5').addEventListener('click',e=>{const d=days[5],g=d.geo;if(!g)return;const r=e.currentTarget.getBoundingClientRect(),c=Math.floor((e.clientX-r.left-g.ox)/g.cs),w=Math.floor((e.clientY-r.top-g.oy)/g.cs);
+  d.sel=c>=0&&c<100&&w>=0&&w<100?w*100+c:null;d.draw()});
+
+const route=()=>{const m=/^#dag-(\d+)$/.exec(location.hash),id=m&&days[m[1]]?m[1]:'5';
   document.querySelectorAll('.day').forEach(s=>s.classList.toggle('on',s.id==='d'+id));
   document.querySelectorAll('.door[data-d]').forEach(a=>a.dataset.d===id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   if(cur&&cur!==days[id])cur.playing=false;cur=days[id];cur.playing=!reduced&&cur.p<cur.max;cur.draw()};

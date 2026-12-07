@@ -102,7 +102,9 @@ svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
       <a class="door" href="#dag-3" data-d="3"><b>3</b><span>Foggy Forest</span></a>
       <a class="door" href="#dag-4" data-d="4"><b>4</b><span>Perilous Pier</span></a>
       <a class="door" href="#dag-5" data-d="5"><b>5</b><span>Rhythmic Factory</span></a>
-      <span class="door locked"><b>6</b><span>Öppnar imorgon</span></span>
+      <a class="door" href="#dag-6" data-d="6"><b>6</b><span>Obscured Airfield</span></a>
+      <a class="door" href="#dag-7" data-d="7"><b>7</b><span>Lava Flows</span></a>
+      <span class="door locked"><b>8</b><span>Öppnar imorgon</span></span>
     </nav>
   </div>
 </header>
@@ -176,6 +178,30 @@ svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
       <div class="ctrl" data-d="5"></div>
     </aside>
   </section>
+
+  <section class="day" id="d6">
+    <div>
+      <h2>Dag 6: Obscured Airfield</h2>
+      <p class="lede">Lamporna är ett trassligt rutnät. I del 1 sprider sig en BFS-våg från vart och ett av de fyra hörnen, och mitten är den lampa som alla fyra vågor når samtidigt. I del 2 reds trasslet ut till ett rutnät, som sedan vrids och flyttas tills lamporna 1, 2 och 3 hamnar på sina koordinater.</p>
+      <div class="fig sq"><canvas id="c6" role="img" aria-label="Flygfältets lampor och sladdar"></canvas></div>
+    </div>
+    <aside>
+      <div class="read" id="r6"></div>
+      <div class="ctrl" data-d="6"></div>
+    </aside>
+  </section>
+
+  <section class="day" id="d7">
+    <div>
+      <h2>Dag 7: Lava Flows</h2>
+      <p class="lede">Platserna ritas ut efter hand som de räknas fram. I del 1 börjar rekursionen vid SHOVEL och följer bara de regler som behövs. I del 2 blir varje regel en ekvation, och ekvationerna läggs till en i taget med Gauss-Jordan-eliminering. En plats ritas så fort den är entydigt bestämd, och till slut dyker X upp, fast ingen regel säger var X ligger.</p>
+      <div class="fig sq"><canvas id="c7" role="img" aria-label="Karta över platserna vid vulkanen"></canvas></div>
+    </div>
+    <aside>
+      <div class="read" id="r7"></div>
+      <div class="ctrl" data-d="7"></div>
+    </aside>
+  </section>
 </div></main>
 <footer class="band"><div class="wrap">Byggd som komplement till lösningarna i C#. Ingen puzzle-input är inbyggd, bara exemplen från pusseltexterna.</div></footer>
 <span id="probe" hidden></span>
@@ -192,6 +218,43 @@ const fmt=n=>Math.round(n).toLocaleString('sv-SE');
 const C='roygbv';
 const HEX={r:'#e0373f',o:'#ef8a22',y:'#e8b80e',g:'#2e9e57',b:'#2c6bd4',v:'#8a4fd0'};
 const NAME={r:'röd',o:'orange',y:'gul',g:'grön',b:'blå',v:'violett'};
+
+// Litet seedat slumptal (mulberry32) för påhittade rutnät och trasslets startpositioner.
+const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+// Ett påhittat n×n-rutnät i dag 6-format, med en slumpad orientering för lamporna 1, 2 och 3.
+function gen6(n,seed){
+  const R=rng(seed),N=n*n,ids=[...Array(N)].map((_,i)=>i+1),shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+  shuf(ids);const at=(r,c)=>ids[r*n+c],adj=new Map(),add=(a,b)=>{if(R()<.5)[a,b]=[b,a];if(!adj.has(a))adj.set(a,[]);adj.get(a).push(b)};
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){if(c+1<n)add(at(r,c),at(r,c+1));if(r+1<n)add(at(r,c),at(r+1,c))}
+  const rc=id=>{const k=ids.indexOf(id);return[Math.floor(k/n),k%n]},[r1,c1]=rc(1),[r2,c2]=rc(2),[r3,c3]=rc(3);
+  if((r2-r1)*(c3-c1)-(r3-r1)*(c2-c1)===0)return gen6(n,seed+1);
+  const sw=R()<.5,sx=R()<.5?-1:1,sy=R()<.5?-1:1,ox=10+Math.floor(R()*40),oy=10+Math.floor(R()*40);
+  const xy=id=>{const[r,c]=rc(id),[a,b]=sw?[c,r]:[r,c];return`${ox+sx*a},${oy+sy*b}`};
+  let tgt;do tgt=1+Math.floor(R()*N);while(tgt<=3);
+  return`# 1=${xy(1)} 2=${xy(2)} 3=${xy(3)} mål=${tgt}\n`+shuf([...adj].map(([a,bs])=>`${a}-${bs.join(',')}`)).join('\n')}
+
+// Påhittat dag 7-input: platser byggda framåt och bakåt, brus med okända namn, SHOVEL och ett X som bara går att få med ett ekvationssystem.
+function gen7(N,seed){
+  const R=rng(seed),ri=(a,b)=>a+Math.floor(R()*(b-a+1)),used=new Set(['X','SHOVEL']),A='ABCDEFGHJKLMNPQRSTVW';
+  const nm=()=>{let s;do{s='';for(let i=ri(1,4);i>0;i--)s+=A[ri(0,A.length-1)]}while(used.has(s));used.add(s);return s};
+  const pos=new Map(),fw=new Set(),all=[],out=[],sg=v=>(v<0?'':'+')+v,off=d=>`${sg(d[0])},${sg(d[1])}`,pk=a=>a[ri(0,a.length-1)];
+  const dep=new Map(),put=(n,p,f,d=0)=>{pos.set(n,p);all.push(n);if(f){fw.add(n);dep.set(n,d)}},even=(a,b)=>(a[0]+b[0])%2===0&&(a[1]+b[1])%2===0,dd=()=>[ri(-250,250),ri(-250,250)];
+  for(let i=0;i<3;i++){const n=nm(),p=[ri(2000,8000),ri(2000,8000)];put(n,p,1);out.push(`${n} is at ${p}`)}
+  for(let g=0;all.length<N&&g<N*50;g++){const k=R(),n=nm();
+    if(k<.3){const m=pk(all),d=dd(),q=pos.get(m);put(n,[q[0]+d[0],q[1]+d[1]],fw.has(m),dep.get(m)+1);out.push(`${n} is ${off(d)} from ${m}`)}
+    else if(k<.55){const a=pk(all),b=pk(all),pa=pos.get(a),pb=pos.get(b);if(a===b||!even(pa,pb)){used.delete(n);continue}
+      put(n,[(pa[0]+pb[0])/2,(pa[1]+pb[1])/2],fw.has(a)&&fw.has(b),Math.max(dep.get(a),dep.get(b))+1);out.push(`${n} is between ${a} and ${b}`)}
+    else if(k<.75){const m=pk(all),d=dd(),q=pos.get(m);put(n,[q[0]-d[0],q[1]-d[1]],0);out.push(`${m} is ${off(d)} from ${n}`)}
+    else if(k<.9){const z=pk(all),a=pk(all);if(z===a){used.delete(n);continue}const pz=pos.get(z),pa=pos.get(a);put(n,[2*pz[0]-pa[0],2*pz[1]-pa[1]],0);out.push(`${z} is between ${n} and ${a}`)}
+    else{out.push(R()<.5?`${n} is ${off(dd())} from ${nm()}`:`${n} is between ${nm()} and ${nm()}`)}}
+  const f=[...fw].sort((u,v)=>dep.get(v)-dep.get(u)),a=f[0],b=pk(f.slice(0,4));
+  out.push(a!==b&&even(pos.get(a),pos.get(b))?`SHOVEL is between ${a} and ${b}`:`SHOVEL is ${off([ri(-99,99),ri(-99,99)])} from ${a}`);
+  // P = mitt mellan Q och A, Q = mitt mellan P och B: en cykel som bara ett ekvationssystem löser. Sedan är X = Q via tvillingreglerna för Z.
+  const p=[ri(2500,7500),ri(2500,7500)],q=[p[0]+ri(-400,400),p[1]+ri(-400,400)],pa=[2*p[0]-q[0],2*p[1]-q[1]],pb=[2*q[0]-p[0],2*q[1]-p[1]];
+  const [P,Q,NA,NB,Z,D]=[nm(),nm(),nm(),nm(),nm(),nm()],FA=pk(f),FB=pk(f),rel=(t,s)=>{const r=pos.get(s);return off([t[0]-r[0],t[1]-r[1]])};
+  out.push(`${NA} is ${rel(pa,FA)} from ${FA}`,`${NB} is ${rel(pb,FB)} from ${FB}`,`${P} is between ${Q} and ${NA}`,`${Q} is between ${P} and ${NB}`,`${Z} is between ${Q} and ${D}`,`${Z} is between X and ${D}`);
+  for(let i=out.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[out[i],out[j]]=[out[j],out[i]]}
+  return out.join('\n')}
 
 const days={
 1:{
@@ -448,6 +511,205 @@ const days={
       <p class="lbl" style="margin-top:12px">${head}</p><div class="tape">${steps}</div>
       <p class="note">Tryck på knapparna för att styra själv. Klicka på en tänd ruta för att se hur du når den, eller tryck Spela för att låta sökningen fortsätta.</p>`;
   }
+},
+6:{
+  parts:true,part:1,
+  presets:{
+    'Exemplet 3×3':'# 1=11,20 2=10,22 3=12,20 mål=7\n7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3',
+    'Påhittat 9×9':gen6(9,7),
+    'Påhittat 25×25':gen6(25,11)},
+  base:()=>days[6].part===2?.6:Math.max(1,days[6].max/6),
+  load(t){
+    const g=new Map(),link=(a,b)=>{if(!g.has(a))g.set(a,new Set());g.get(a).add(b)};
+    let anc={1:[47,30],2:[29,59],3:[56,35]},tgt=2026;
+    for(const l of t.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)){
+      if(l[0]==='#'){for(const m of l.matchAll(/\b([123])=(-?\d+),(-?\d+)/g))anc[m[1]]=[+m[2],+m[3]];const m=/mål=(\d+)/.exec(l);if(m)tgt=+m[1];continue}
+      const m=/^(\d+)-(.+)$/.exec(l);if(!m)continue;
+      for(const b of m[2].split(',').map(Number).filter(Number.isFinite)){link(+m[1],b);link(b,+m[1])}}
+    this.err=null;this.g=g;this.ids=[...g.keys()];this.anc=anc;this.tgt=g.has(tgt)?tgt:null;
+    const bfs=s=>{const d=new Map([[s,0]]),q=[s];for(let i=0;i<q.length;i++){const c=q[i];for(const n of g.get(c))if(!d.has(n)){d.set(n,d.get(c)+1);q.push(n)}}return d};
+    const cs=this.ids.filter(i=>g.get(i).size===2);
+    if(cs.length!==4){this.err=`Hittade ${cs.length} hörn i stället för fyra.`;this.max=0;return}
+    const dO=bfs(cs[0]),far=Math.max(...cs.map(c=>dO.get(c))),[A,B]=cs.filter(c=>dO.get(c)>0&&dO.get(c)<far),C=cs.find(c=>dO.get(c)===far);
+    const dA=bfs(A),dB=bfs(B),dC=bfs(C),w=dO.get(A),h=dO.get(B);
+    this.w=w;this.h=h;this.corners=[cs[0],A,C,B];this.dist=[dO,dA,dC,dB];
+    this.pos=new Map(this.ids.map(i=>[i,[(dO.get(i)-dA.get(i)+w)/2,(dO.get(i)-dB.get(i)+h)/2]]));
+    this.mid=this.ids.find(i=>{const v=this.dist.map(d=>d.get(i));return v.every(x=>x===v[0])})??null;
+    // Del 2: lös fram stegvektorerna u (längs X) och v (längs Y) ur lamporna 1, 2 och 3.
+    this.world=null;
+    if([1,2,3].every(i=>g.has(i))){
+      const[X1,Y1]=this.pos.get(1),[X2,Y2]=this.pos.get(2),[X3,Y3]=this.pos.get(3),a2=X2-X1,b2=Y2-Y1,a3=X3-X1,b3=Y3-Y1,det=a2*b3-a3*b2;
+      if(det){const u=[0,0],v=[0,0];for(const k of[0,1]){const d2=anc[2][k]-anc[1][k],d3=anc[3][k]-anc[1][k];u[k]=(d2*b3-d3*b2)/det;v[k]=(a2*d3-a3*d2)/det}
+        this.u=u;this.v=v;this.world=new Map(this.ids.map(i=>{const[X,Y]=this.pos.get(i);return[i,[anc[1][0]+(X-X1)*u[0]+(Y-Y1)*v[0],anc[1][1]+(X-X1)*u[1]+(Y-Y1)*v[1]]]}))}}
+    this.tangle=new Map(this.ids.map(i=>{const r=rng(i*7919+13);return[i,[r(),r()]]}));
+    this.setPart()},
+  setPart(){this.max=this.err?0:this.part===2?3:this.w},
+  render(p){
+    const cv=$('#c6'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+    if(W<60||H<60)return;
+    if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+    const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+    if(this.err){$('#r6').innerHTML=`<p class="lbl">Det gick inte att läsa rutnätet</p><p>${esc(this.err)}</p>`;return}
+    const line=col('line'),muted=col('muted'),leaf=col('leaf'),berry=col('berry'),frost=col('frost'),ink=col('ink'),panel=col('panel');
+    const pad=24,w=this.w,h=this.h,many=this.ids.length>200;
+    const cell=Math.min((W-2*pad)/(w+1),(H-2*pad)/(h+1)),gx=(W-cell*(w+1))/2,gy=(H-cell*(h+1))/2;
+    const gridS=i=>{const[X,Y]=this.pos.get(i);return[gx+(X+.5)*cell,gy+(Y+.5)*cell]};
+    const edges=(S,alpha,c=line)=>{x.strokeStyle=c;x.globalAlpha=alpha;x.lineWidth=many?1:2;x.beginPath();for(const[a,ns]of this.g)for(const b of ns)if(a<b){const[x1,y1]=S(a),[x2,y2]=S(b);x.moveTo(x1,y1);x.lineTo(x2,y2)}x.stroke();x.globalAlpha=1};
+    const dot=(X,Y,r,c)=>{x.beginPath();x.arc(X,Y,r,0,7);x.fillStyle=c;x.fill()};
+    const label=(t,X,Y,c,size=13)=>{x.font=`700 ${size}px Inter,sans-serif`;const hw=x.measureText(t).width/2+4;X=Math.max(hw,Math.min(W-hw,X));Y=Math.max(10,Math.min(H-10,Y));x.lineWidth=4;x.strokeStyle=panel;x.strokeText(t,X,Y);x.fillStyle=c;x.fillText(t,X,Y)};
+    x.textAlign='center';x.textBaseline='middle';
+    if(this.part===1){
+      const k=Math.min(this.max,Math.floor(p)),R=Math.max(1.5,cell*.3),hits=[0,0,0,0,0];
+      edges(gridS,.7);
+      for(const i of this.ids){const n=this.dist.reduce((a,d)=>a+(d.get(i)<=k),0),[X,Y]=gridS(i);hits[n]++;
+        const c=n===4?berry:n===3?frost:n?leaf:line;x.globalAlpha=n===1?.45:n===2?.8:1;dot(X,Y,n===4?R*1.5:R,c);x.globalAlpha=1;
+        if(cell>=26&&n<4){x.font=`600 ${Math.round(cell*.3)}px Inter,sans-serif`;x.fillStyle=n?'#fff':muted;x.fillText(String(i),X,Y+1)}}
+      this.corners.forEach(c=>{const[X,Y]=gridS(c);x.lineWidth=2.5;x.strokeStyle=ink;x.beginPath();x.arc(X,Y,R*1.35,0,7);x.stroke()});
+      const found=k>=this.max&&this.mid!=null;
+      if(found){const[X,Y]=gridS(this.mid);x.lineWidth=3;x.strokeStyle=berry;x.beginPath();x.arc(X,Y,R*2.3,0,7);x.stroke();label(String(this.mid),X,Y-R*2.3-12,berry,15)}
+      $('#r6').innerHTML=`<p class="lbl">Del 1: fyra BFS-vågor, en från varje hörn</p>
+        <div class="big" style="color:var(--berry)">${found?esc(this.mid):`${k} / ${this.max}`}</div>
+        <p class="lbl">${found?`mitten, ${this.max} steg från alla fyra hörn`:`steg från hörnen · rutnätet är ${w+1}×${h+1}`}</p>
+        <div class="row" style="margin-top:10px">${[1,2,3,4].map(n=>`<span class="chip ${n===4?'p1':'p2'}">${n} ${n===1?'våg':'vågor'}: ${fmt(hits[n])}</span>`).join('')}</div>
+        <p class="note">Hörnen är lamporna med två grannar (ringade). Efter n−1 steg når alla fyra vågor bara en enda lampa: mitten.</p>
+        <p class="note">Hörn: ${this.corners.map(esc).join(', ')}</p>`;
+      return}
+    // Del 2: trassel → rutnät → rätt orientering
+    const e=t=>{t=Math.max(0,Math.min(1,t));return t<.5?2*t*t:1-((-2*t+2)**2)/2},t1=e(p),t2=e(p-1),t3=Math.max(0,Math.min(1,p-2));
+    const tanS=i=>{const[a,b]=this.tangle.get(i);return[pad+a*(W-2*pad),pad+b*(H-2*pad)]};
+    let worS=gridS,ax=null;
+    if(this.world){let x0=1/0,x1=-1/0,y0=1/0,y1=-1/0;for(const[X,Y]of this.world.values()){x0=Math.min(x0,X);x1=Math.max(x1,X);y0=Math.min(y0,Y);y1=Math.max(y1,Y)}
+      const L=48,Bm=40,T=34,Rm=40,sp=Math.max(x1-x0,y1-y0,1),s=Math.min((W-L-Rm)/(x1-x0+sp*.08||1),(H-T-Bm)/(y1-y0+sp*.08||1)),cx=(x0+x1)/2,cy=(y0+y1)/2,mx=L+(W-L-Rm)/2,my=T+(H-T-Bm)/2;
+      const S=(X,Y)=>[mx+(X-cx)*s,my-(Y-cy)*s];worS=i=>{const[X,Y]=this.world.get(i);return S(X,Y)};ax={x0,x1,y0,y1,S,L,Bm,T}}
+    const posS=i=>{const a=tanS(i),b=gridS(i),c=worS(i),q=[a[0]+(b[0]-a[0])*t1,a[1]+(b[1]-a[1])*t1];return[q[0]+(c[0]-q[0])*t2,q[1]+(c[1]-q[1])*t2]};
+    if(ax&&t2>0){x.globalAlpha=t2;x.strokeStyle=line;x.fillStyle=muted;x.font='12px Inter,sans-serif';x.lineWidth=1;
+      const nice=r=>{const m=10**Math.floor(Math.log10(r/5||1)),f=r/5/m;return m*(f<1.5?1:f<3.5?2:5)};
+      const st=Math.max(1,nice(Math.max(ax.x1-ax.x0,ax.y1-ax.y0,4)));
+      for(let X=Math.ceil(ax.x0/st)*st;X<=ax.x1;X+=st){const[sx]=ax.S(X,0);x.beginPath();x.moveTo(sx,ax.T);x.lineTo(sx,H-ax.Bm);x.stroke();x.fillText(String(X),sx,H-ax.Bm+14)}
+      x.textAlign='right';for(let Y=Math.ceil(ax.y0/st)*st;Y<=ax.y1;Y+=st){const[,sy]=ax.S(0,Y);x.beginPath();x.moveTo(ax.L,sy);x.lineTo(W-18,sy);x.stroke();x.fillText(String(Y),ax.L-6,sy)}
+      x.textAlign='center';x.fillText('x →',W-30,H-10);x.globalAlpha=1}
+    edges(posS,many?.35:.6,leaf);
+    const R=Math.max(1.6,Math.min(cell*.26,7));
+    for(const i of this.ids){const[X,Y]=posS(i);dot(X,Y,R,leaf)}
+    for(const i of[1,2,3])if(this.g.has(i)){const[X,Y]=posS(i);dot(X,Y,R*1.9,frost);label(t3>0&&this.world?`${i} (${this.anc[i]})`:String(i),X,Y-R*1.9-11,frost)}
+    let ans=null;
+    if(this.tgt!=null){const[X,Y]=posS(this.tgt);dot(X,Y,R*2.1,berry);x.lineWidth=2;x.strokeStyle=ink;x.stroke();
+      if(this.world){const[a,b]=this.world.get(this.tgt);ans=`${+a.toFixed(3)},${+b.toFixed(3)}`}
+      label(t3>0&&ans?`${this.tgt} → (${ans})`:String(this.tgt),X,Y+R*2.1+13,berry,14)}
+    const phase=p<1?'Trasslet: lamporna utspridda, bara sladdarna visar hur de hänger ihop':p<2?'Rutnätet: varje lampa på sin rad och kolumn från hörn-BFS:erna':'Rätt orientering: vridet, speglat och flyttat så att 1, 2 och 3 hamnar rätt';
+    const vec=a=>`(${a.map(n=>+n.toFixed(3)).join(', ')})`;
+    $('#r6').innerHTML=`<p class="lbl">Del 2: ${p>=2?'lampan på plats':'reder ut rutnätet'}</p>
+      <div class="big" style="color:var(--frost)">${p>=2&&ans?esc(ans):'?'}</div>
+      <p class="lbl">${this.tgt!=null?`koordinater för lampa ${esc(this.tgt)}`:'målet finns inte i det här inputet'}</p>
+      <p class="note" style="margin-top:10px">${phase}.</p>
+      ${this.world?`<div class="row" style="margin-top:10px"><span class="chip p2">ett steg i X = ${vec(this.u)}</span><span class="chip p2">ett steg i Y = ${vec(this.v)}</span></div>`:'<p class="note">Lamporna 1, 2 och 3 räcker inte för att bestämma orienteringen.</p>'}
+      <div class="row" style="margin-top:10px">${[1,2,3].map(i=>`<span class="chip p2">${i} → (${esc(this.anc[i])})</span>`).join('')}</div>`;
+  }
+},
+7:{
+  parts:true,part:1,
+  presets:{
+    'Exemplet':'A is at 10606,13707\nB is +17,-161 from A\nC is -91,+60 from D\nE is at 10379,13888\nG is +0,-0 from H\nSHOVEL is between F and C\nF is at 9960,13817\nD is between E and B',
+    'Påhittat med X (40 platser)':gen7(40,3),
+    'Påhittat stort (400 platser)':gen7(400,5)},
+  base:()=>Math.max(1,days[7].max/(days[7].part===2?8:6)),
+  load(t){
+    const rules=[];
+    for(const l of t.split(/\r?\n/).map(s=>s.replace(/^﻿/,'').trim()).filter(Boolean)){let m;
+      if(m=/^([A-Z]+) is at (-?\d+),(-?\d+)$/.exec(l))rules.push({n:m[1],t:'at',p:[+m[2],+m[3]]});
+      else if(m=/^([A-Z]+) is ([+-]?\d+),([+-]?\d+) from ([A-Z]+)$/.exec(l))rules.push({n:m[1],t:'off',d:[+m[2],+m[3]],m:m[4]});
+      else if(m=/^([A-Z]+) is between ([A-Z]+) and ([A-Z]+)$/.exec(l))rules.push({n:m[1],t:'bet',a:m[2],b:m[3]})}
+    this.rules=rules;
+    const by=new Map(),names=new Set();
+    for(const r of rules){if(!by.has(r.n))by.set(r.n,[]);by.get(r.n).push(r);for(const k of[r.n,r.m,r.a,r.b])if(k)names.add(k)}
+    this.names=names;
+    // Del 1: rekursion framåt från SHOVEL med memo och cykelskydd. log = ordningen platserna blir klara.
+    const val=new Map(),bad=new Set(),vis=new Set(),log=[];let cyc=false;
+    const get=n=>{if(val.has(n))return val.get(n);if(bad.has(n))return null;if(vis.has(n)){cyc=true;return null}
+      vis.add(n);const outer=cyc;cyc=false;let res=null,via=null;
+      for(const r of by.get(n)||[]){let v=null;
+        if(r.t==='at')v=r.p;
+        else if(r.t==='off'){const a=get(r.m);if(a)v=[a[0]+r.d[0],a[1]+r.d[1]]}
+        else{const a=get(r.a),b=a&&get(r.b);if(b)v=[(a[0]+b[0])/2,(a[1]+b[1])/2]}
+        if(v){res=v;via=r;break}}
+      vis.delete(n);
+      if(res){val.set(n,res);log.push({n,v:res,r:via})}else if(!cyc)bad.add(n);
+      cyc=cyc||outer;return res};
+    this.shovel=names.has('SHOVEL')?get('SHOVEL'):null;this.log=log;
+    // Del 2: Gauss-Jordan, en ekvation i taget. x och y har samma koefficienter, så båda löses samtidigt.
+    const piv=new Map(),detAt=new Map(),pos=new Map(),E=1e-9;let contra=0;
+    const sub=(e,o,f)=>{for(const[n,c]of o.c){const v=(e.c.get(n)||0)-f*c;Math.abs(v)<E?e.c.delete(n):e.c.set(n,v)}e.x-=f*o.x;e.y-=f*o.y};
+    rules.forEach((r,i)=>{const c=new Map(),inc=(k,v)=>c.set(k,(c.get(k)||0)+v);let x=0,y=0;
+      if(r.t==='at'){inc(r.n,1);[x,y]=r.p}else if(r.t==='off'){inc(r.n,1);inc(r.m,-1);[x,y]=r.d}else{inc(r.n,2);inc(r.a,-1);inc(r.b,-1)}
+      for(const[k,v]of c)if(!v)c.delete(k);
+      const e={c,x,y};
+      for(const n of[...c.keys()])if(piv.has(n)&&c.has(n))sub(e,piv.get(n),c.get(n));
+      if(!c.size){if(Math.abs(e.x)>E||Math.abs(e.y)>E)contra++;return}
+      let pv=null;for(const[n,v]of c)if(pv===null||Math.abs(v)>Math.abs(c.get(pv)))pv=n;
+      const d=c.get(pv);for(const[n,v]of c)c.set(n,v/d);e.x/=d;e.y/=d;
+      for(const row of piv.values())if(row.c.has(pv))sub(row,e,row.c.get(pv));
+      piv.set(pv,e);
+      for(const[n,row]of piv)if(row.c.size===1&&!detAt.has(n)){detAt.set(n,i+1);pos.set(n,[Math.round(row.x),Math.round(row.y)])}});
+    this.detAt=detAt;this.pos=pos;this.contra=contra;
+    this.setPart()},
+  setPart(){this.max=this.part===2?this.rules.length:this.log.length},
+  render(p){
+    const cv=$('#c7'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+    if(W<60||H<60)return;
+    if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+    const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+    const line=col('line'),muted=col('muted'),leaf=col('leaf'),berry=col('berry'),frost=col('frost'),ink=col('ink'),panel=col('panel');
+    const k=Math.min(this.max,Math.floor(p)),two=this.part===2;
+    // Skala: alla platser som blir kända i den här delen, så kartan står still medan den fylls i.
+    const every=two?[...this.pos.values()]:this.log.map(s=>s.v);
+    let x0=1/0,x1=-1/0,y0=1/0,y1=-1/0;for(const[X,Y]of every){x0=Math.min(x0,X);x1=Math.max(x1,X);y0=Math.min(y0,Y);y1=Math.max(y1,Y)}
+    if(!every.length){x0=y0=0;x1=y1=1}
+    const L=52,Rm=22,T=22,Bm=34,sp=Math.max(x1-x0,y1-y0,10),s=Math.min((W-L-Rm)/(x1-x0+sp*.12),(H-T-Bm)/(y1-y0+sp*.12)),cx=(x0+x1)/2,cy=(y0+y1)/2;
+    const S=([X,Y])=>[L+(W-L-Rm)/2+(X-cx)*s,T+(H-T-Bm)/2+(Y-cy)*s];
+    x.strokeStyle=line;x.fillStyle=muted;x.font='12px Inter,sans-serif';x.lineWidth=1;x.textBaseline='middle';
+    const nice=r=>{const m=10**Math.floor(Math.log10(r/5||1)),f=r/5/m;return m*(f<1.5?1:f<3.5?2:5)},st=Math.max(1,nice(sp));
+    const vx0=cx-(W-L-Rm)/2/s,vx1=cx+(W-L-Rm)/2/s,vy0=cy-(H-T-Bm)/2/s,vy1=cy+(H-T-Bm)/2/s;
+    x.textAlign='center';for(let X=Math.ceil(vx0/st)*st;X<=vx1;X+=st){const[sx]=S([X,0]);x.beginPath();x.moveTo(sx,T);x.lineTo(sx,H-Bm);x.stroke();x.fillText(String(X),sx,H-Bm+14)}
+    x.textAlign='right';for(let Y=Math.ceil(vy0/st)*st;Y<=vy1;Y+=st){const[,sy]=S([0,Y]);x.beginPath();x.moveTo(L,sy);x.lineTo(W-Rm,sy);x.stroke();x.fillText(String(Y),L-6,sy)}
+    x.textAlign='center';
+    const dot=(P,r,c)=>{const[X,Y]=S(P);x.beginPath();x.arc(X,Y,r,0,7);x.fillStyle=c;x.fill()};
+    const seg=(A,B,c,w,a=1)=>{const[ax,ay]=S(A),[bx,by]=S(B);x.globalAlpha=a;x.strokeStyle=c;x.lineWidth=w;x.beginPath();x.moveTo(ax,ay);x.lineTo(bx,by);x.stroke();x.globalAlpha=1};
+    const label=(t,P,dy,c,size=13)=>{let[X,Y]=S(P);Y+=dy;x.font=`700 ${size}px Inter,sans-serif`;const hw=x.measureText(t).width/2+4;X=Math.max(hw,Math.min(W-hw,X));Y=Math.max(10,Math.min(H-10,Y));x.lineWidth=4;x.strokeStyle=panel;x.strokeText(t,X,Y);x.fillStyle=c;x.fillText(t,X,Y)};
+    const xy=v=>v.map(n=>+n.toFixed(1)).join(','),few=every.length<=40,R=every.length>200?2.2:every.length>60?3:4.5;
+    const rule=(r,known,c,w,a)=>{if(r.t==='off'&&known.has(r.m))seg(known.get(r.m),known.get(r.n),c,w,a);else if(r.t==='bet'&&known.has(r.a)&&known.has(r.b))seg(known.get(r.a),known.get(r.b),c,w,a)};
+    if(!two){
+      const shown=this.log.slice(0,k),known=new Map(shown.map(e=>[e.n,e.v])),last=shown[shown.length-1];
+      shown.forEach((e,i)=>rule(e.r,known,i===k-1?berry:leaf,i===k-1?2.5:1.5,i===k-1?1:.45));
+      for(const e of shown){if(e===last)continue;dot(e.v,R,leaf);if(few&&e.n!=='SHOVEL')label(e.n,e.v,-R-9,muted,11)}
+      if(last){dot(last.v,R*1.7,berry);label(last.n==='SHOVEL'?`SHOVEL (${xy(last.v)})`:last.n,last.v,-R*1.7-10,berry,14)}
+      const done=k>=this.max&&this.shovel;
+      const say=e=>{const r=e.r,n=`<b>${esc(e.n)}</b>`;return r.t==='at'?`${n} står på ${xy(e.v)}`:r.t==='off'?`${n} = ${esc(r.m)} + (${r.d.map(v=>(v<0?'':'+')+v).join(',')}) = ${xy(e.v)}`:`${n} = mitt mellan ${esc(r.a)} och ${esc(r.b)} = ${xy(e.v)}`};
+      $('#r7').innerHTML=`<p class="lbl">Del 1: rekursion från SHOVEL, med memo</p>
+        <div class="big" style="color:var(--berry)">${done?esc(xy(this.shovel)):this.names.has('SHOVEL')&&!this.shovel?'–':`${k} / ${this.max}`}</div>
+        <p class="lbl">${done?'koordinater för SHOVEL':this.names.has('SHOVEL')?(this.shovel?'platser uträknade på vägen till SHOVEL':'SHOVEL går inte att räkna ut framåt'):'det finns ingen SHOVEL i det här inputet'}</p>
+        <div class="tape">${shown.slice(-5).map((e,i,a)=>`<div${i===a.length-1?' class="now"':''}>${say(e)}</div>`).join('')}</div>
+        <p class="note">Bara ${fmt(this.max)} av ${fmt(this.names.size)} platser behövs. Resten av inputet läses aldrig, varken platser som inte går att räkna ut eller sådana som SHOVEL inte beror på.</p>`;
+      return}
+    const cur=k?this.rules[k-1]:null,known=new Map();for(const[n,t]of this.detAt)if(t<=k)known.set(n,this.pos.get(n));
+    for(let i=0;i<k;i++)rule(this.rules[i],known,leaf,1,.3);
+    if(cur)rule(cur,known,berry,2.5,1);
+    let fresh=[];
+    for(const[n,P]of known){if(this.detAt.get(n)===k){fresh.push(n);continue}if(n!=='X')dot(P,R,leaf)}
+    for(const n of fresh)if(n!=='X'){dot(known.get(n),R*1.8,frost);if(fresh.length<=6)label(n,known.get(n),-R*1.8-10,frost,12)}
+    if(known.has('SHOVEL'))label('SHOVEL',known.get('SHOVEL'),R+12,berry,12);
+    const hasX=known.has('X');
+    if(hasX){const P=known.get('X'),[X,Y]=S(P),z=Math.max(12,Math.min(W,H)*.045);
+      for(const[c,w]of[[panel,10],[frost,5]]){x.strokeStyle=c;x.lineWidth=w;x.lineCap='round';x.beginPath();x.moveTo(X-z,Y-z);x.lineTo(X+z,Y+z);x.moveTo(X+z,Y-z);x.lineTo(X-z,Y+z);x.stroke()}
+      x.lineCap='butt';label(`X (${xy(P)})`,P,-z-12,frost,15)}
+    const sgn=v=>(v<0?'−':'+')+Math.abs(v),eq=r=>r.t==='at'?`${esc(r.n)} = (${r.p.join(', ')})`:r.t==='off'?`${esc(r.n)} − ${esc(r.m)} = (${r.d.map(sgn).join(', ')})`:`2·${esc(r.n)} − ${esc(r.a)} − ${esc(r.b)} = 0`;
+    $('#r7').innerHTML=`<p class="lbl">Del 2: ett ekvationssystem, Gauss-Jordan</p>
+      <div class="big" style="color:var(--frost)">${hasX?esc(xy(known.get('X'))):'?'}</div>
+      <p class="lbl">${hasX?'koordinater för X':this.names.has('X')?'X är inte bestämt än':'det finns inget X i det här inputet'}</p>
+      <div class="row" style="margin-top:10px"><span class="chip p2">ekvation ${fmt(k)} av ${fmt(this.max)}</span><span class="chip p2">bestämda: ${fmt(known.size)} av ${fmt(this.names.size)}</span></div>
+      ${cur?`<div class="tape"><div class="now">${eq(cur)}</div>${fresh.length?`<div>nu bestämda: ${fresh.slice(0,8).map(n=>`<b>${esc(n)}</b>`).join(', ')}${fresh.length>8?` och ${fresh.length-8} till`:''}</div>`:''}</div>`:''}
+      <p class="note">Varje regel är en ekvation, och x och y har samma koefficienter. En plats är bestämd när dess rad i systemet bara innehåller platsen själv. Så hittas X, fast ingen regel säger var X ligger.</p>
+      ${this.contra?`<p class="note">${fmt(this.contra)} regler motsäger de tidigare.</p>`:''}`;
+  }
 }};
 
 let cur=null;
@@ -484,7 +746,7 @@ $('#c5').addEventListener('click',e=>{const d=days[5],g=d.geo;if(!g)return;const
 $('#k5').addEventListener('click',e=>{const k=e.target.closest('button[data-i]');if(k)days[5].press(+k.dataset.i)});
 $('#ks5').onclick=()=>days[5].reset0();
 
-const route=()=>{const m=/^#dag-(\d+)$/.exec(location.hash),id=m&&days[m[1]]?m[1]:'5';
+const route=()=>{const m=/^#dag-(\d+)$/.exec(location.hash),id=m&&days[m[1]]?m[1]:'7';
   document.querySelectorAll('.day').forEach(s=>s.classList.toggle('on',s.id==='d'+id));
   document.querySelectorAll('.door[data-d]').forEach(a=>a.dataset.d===id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   if(cur&&cur!==days[id])cur.playing=false;cur=days[id];cur.playing=!reduced&&cur.p<cur.max;cur.draw()};

@@ -104,7 +104,8 @@ svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
       <a class="door" href="#dag-5" data-d="5"><b>5</b><span>Rhythmic Factory</span></a>
       <a class="door" href="#dag-6" data-d="6"><b>6</b><span>Obscured Airfield</span></a>
       <a class="door" href="#dag-7" data-d="7"><b>7</b><span>Lava Flows</span></a>
-      <span class="door locked"><b>8</b><span>Öppnar imorgon</span></span>
+      <a class="door" href="#dag-8" data-d="8"><b>8</b><span>Word Pass</span></a>
+      <span class="door locked"><b>9</b><span>Öppnar imorgon</span></span>
     </nav>
   </div>
 </header>
@@ -200,6 +201,18 @@ svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
     <aside>
       <div class="read" id="r7"></div>
       <div class="ctrl" data-d="7"></div>
+    </aside>
+  </section>
+
+  <section class="day" id="d8">
+    <div>
+      <h2>Dag 8: Word Pass</h2>
+      <p class="lede">I del 1 växer strängen ett steg i taget. Steg N tar N bokstäver från bokstav N och lägger dem baklänges sist, så kopiorna korsar varandra på vägen. I del 2 skulle strängen bli runt 100 biljoner tecken. Därför byggs den aldrig, utan varje bokstav i lösenordet spåras baklänges genom kopiorna tills den landar i seedet. Skalan är logaritmisk, så varje hopp blir ett stort kliv nedåt.</p>
+      <div class="fig wide"><canvas id="c8" role="img" aria-label="Strängen som växer och bokstäverna som spåras tillbaka till seedet"></canvas></div>
+    </div>
+    <aside>
+      <div class="read" id="r8"></div>
+      <div class="ctrl" data-d="8"></div>
     </aside>
   </section>
 </div></main>
@@ -710,6 +723,123 @@ const days={
       <p class="note">Varje regel är en ekvation, och x och y har samma koefficienter. En plats är bestämd när dess rad i systemet bara innehåller platsen själv. Så hittas X, fast ingen regel säger var X ligger.</p>
       ${this.contra?`<p class="note">${fmt(this.contra)} regler motsäger de tidigare.</p>`:''}`;
   }
+},
+8:{
+  parts:true,part:1,
+  presets:{
+    'Exemplet':'Seed: abcde\nPassword start: 60\nPassword length: 8',
+    'Påhittat: snowfall':'Seed: snowfall\nPassword start: 240\nPassword length: 12',
+    'Påhittat: kort seed':'Seed: qx\nPassword start: 30\nPassword length: 6',
+    'Påhittat stort: evergreen':'Seed: evergreen\nPassword start: 1500\nPassword length: 16'},
+  base:()=>Math.max(days[8].part===2?2:1.2,days[8].max/(days[8].part===2?12:9)),
+  load(t){
+    t=t.replace(/^﻿/,'');
+    const sd=/seed:\s*([a-z]+)/i.exec(t),st=/start:\s*(\d+)/i.exec(t),ln=/length:\s*(\d+)/i.exec(t);
+    this.err=this.err1=null;
+    if(!sd||!st||!ln){this.err='Hittar inte Seed, Password start och Password length i inputet.';this.setPart();return}
+    const seed=sd[1].toLowerCase(),L=seed.length,start=+st[1],len=Math.min(+ln[1],40);
+    if(L<2)this.err='Seedet måste ha minst två bokstäver, annars hamnar steg 2 utanför strängen.';
+    else if(start<1||len<1)this.err='Password start och Password length måste vara minst 1.';
+    Object.assign(this,{seed,L,start,len});
+    if(this.err){this.setPart();return}
+    // Del 1: bygg strängen tills lösenordet ryms. Steg N läser bokstav N .. 2N-1, som redan finns när seedet har minst två bokstäver.
+    const need=start+len-1;
+    if(need>60000)this.err1='Lösenordet ligger för långt in för att rita hela strängen i del 1. Del 2 fungerar ändå.';
+    else{const s=[...seed];let n=0;while(s.length<need){n++;for(let j=0;j<n;j++)s.push(s[2*n-2-j])}this.S=s;this.steps=n}
+    // Del 2: följ varje bokstav bakåt. Block N börjar på L + N(N-1)/2 (0-indexerat), och plats k i blocket är en kopia av 2N-2-k.
+    const start2=start+1e14;this.start2=start2;
+    this.chains=[...Array(len)].map((_,i)=>{let p=start2-1+i;const pos=[p],hop=[];
+      while(p>=L){const q=p-L;let N=Math.floor((1+Math.sqrt(1+8*q))/2);
+        while(N>1&&L+N*(N-1)/2>p)N--;while(L+N*(N+1)/2<=p)N++;
+        const k=p-(L+N*(N-1)/2);hop.push({N,k});p=2*N-2-k;pos.push(p)}
+      return{pos,hop,ch:seed[p]}});
+    let acc=0;this.off=this.chains.map(c=>{const o=acc;acc+=Math.max(1,c.hop.length);return o});this.tot2=acc;
+    this.setPart()},
+  setPart(){this.max=this.err?0:this.part===2?this.tot2:this.err1?0:this.steps},
+  render(p){
+    const cv=$('#c8'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+    if(W<60||H<60)return;
+    if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+    const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+    const line=col('line'),muted=col('muted'),berry=col('berry'),frost=col('frost'),ink=col('ink'),panel=col('panel'),leaf=col('leaf');
+    const two=this.part===2,msg=this.err||(!two&&this.err1);
+    if(msg){x.fillStyle=muted;x.font='15px Inter,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(msg,W/2,H/2,W-40);
+      $('#r8').innerHTML=`<p class="lbl">${two?'Del 2':'Del 1'}</p><div class="big">–</div><p class="note">${esc(msg)}</p>`;return}
+    const ease=f=>f<.5?2*f*f:1-((-2*f+2)**2)/2,hue=c=>(c.charCodeAt(0)-97)*137.5%360;
+    const rr=(X,Y,w,h,r)=>{x.beginPath();x.roundRect(X,Y,w,h,r)};
+    const pw=this.len,st=this.start;
+    if(!two){
+      const S=this.S,T=S.length,L=this.L,k=Math.min(this.steps,Math.floor(p)),f=k<this.steps?p-k:0,anim=k<this.steps,N=k+1,len=L+k*(k+1)/2;
+      const m=14,cols=Math.max(1,Math.ceil(Math.sqrt(T*(W-2*m)/(H-2*m)))),rows=Math.ceil(T/cols),cell=Math.min((W-2*m)/cols,(H-2*m)/rows);
+      const ox=(W-cols*cell)/2,oy=(H-rows*cell)/2,g=cell*.84,rad=Math.min(6,g*.22);
+      const at=i=>[ox+(i%cols+.5)*cell,oy+(Math.floor(i/cols)+.5)*cell];
+      const showTxt=cell>=11;x.textAlign='center';x.textBaseline='middle';x.font=`600 ${Math.round(cell*.5)}px "JetBrains Mono",monospace`;
+      const inPw=i=>i>=st-1&&i<st-1+pw,done=!anim;
+      const tile=(i,c,X,Y,hot)=>{rr(X-g/2,Y-g/2,g,g,rad);
+        if(hot==='pw'){x.fillStyle=berry;x.fill();if(showTxt){x.fillStyle='#fff';x.fillText(c,X,Y+1)}return}
+        x.fillStyle=`hsla(${hue(c)},62%,52%,${i<L?.5:.24})`;x.fill();
+        if(hot){x.strokeStyle=berry;x.lineWidth=2;x.stroke()}
+        if(showTxt){x.fillStyle=ink;x.fillText(c,X,Y+1)}};
+      for(let i=0;i<T;i++){const[X,Y]=at(i);
+        if(i<len)tile(i,S[i],X,Y,done&&inPw(i)?'pw':0);
+        else if(cell>=6){rr(X-g/2,Y-g/2,g,g,rad);x.strokeStyle=line;x.lineWidth=1;x.stroke()}
+        if(inPw(i)&&!(done&&i<len)){rr(X-g/2-2,Y-g/2-2,g+4,g+4,rad+2);x.setLineDash([4,3]);x.strokeStyle=berry;x.lineWidth=1.5;x.stroke();x.setLineDash([])}}
+      if(anim){
+        // Källfönstret: bokstav N .. 2N-1 (index N-1 .. 2N-2).
+        for(let i=N-1;i<=2*N-2;i++){const[X,Y]=at(i);rr(X-g/2-1.5,Y-g/2-1.5,g+3,g+3,rad+1);x.strokeStyle=berry;x.lineWidth=2.5;x.stroke()}
+        // Bokstäverna lyfter en i taget, den sista i källfönstret först, och flyger i en båge till sin plats.
+        const curve=(a,b)=>{const[ax,ay]=at(a),[bx,by]=at(b);return[ax,ay,(ax+bx)/2,Math.min(ay,by)-cell*(.6+Math.abs(by-ay)/(H*.8)),bx,by]};
+        x.globalAlpha=N>40?.18:.38;x.strokeStyle=berry;x.lineWidth=1.2;
+        for(let j=0;j<N;j++){const[ax,ay,cx,cy,bx,by]=curve(2*N-2-j,len+j);x.beginPath();x.moveTo(ax,ay);x.quadraticCurveTo(cx,cy,bx,by);x.stroke()}
+        x.globalAlpha=1;
+        const lag=N>1?.55/(N-1):0;
+        for(let j=N-1;j>=0;j--){const s=2*N-2-j,[ax,ay,cx,cy,bx,by]=curve(s,len+j),e=ease(Math.min(1,Math.max(0,(f-j*lag)/.45))),u=1-e,X=u*u*ax+2*u*e*cx+e*e*bx,Y=u*u*ay+2*u*e*cy+e*e*by;tile(len+j,S[s],X,Y,1)}}
+      const shown=anim?len:T,word=[...Array(pw)].map((_,i)=>st-1+i<shown?S[st-1+i]:'·').join('');
+      const src=anim?S.slice(N-1,2*N-1):[],cut=a=>a.length>24?a.slice(0,10).join('')+'…'+a.slice(-10).join(''):a.join('');
+      $('#r8').innerHTML=`<p class="lbl">Del 1: strängen växer steg för steg</p>
+        <div class="big" style="color:var(--${done?'berry':'ink'});font-family:'JetBrains Mono',monospace;font-size:clamp(26px,3.6vw,44px);white-space:normal;overflow-wrap:anywhere">${esc(word)}</div>
+        <p class="lbl">lösenordet, bokstav ${fmt(st)} till ${fmt(st+pw-1)}</p>
+        <div class="row" style="margin-top:10px">${anim?`<span class="chip p1">steg ${fmt(N)} av ${fmt(this.steps)}</span><span class="chip p1">längd ${fmt(len)} → ${fmt(len+N)}</span>`:`<span class="chip p1">${fmt(this.steps)} steg</span><span class="chip p1">längd ${fmt(T)}</span>`}</div>
+        <div class="tape">${anim?`<div class="now">bokstav ${fmt(N)}–${fmt(2*N-1)}: <b>${esc(cut(src))}</b> → <b>${esc(cut([...src].reverse()))}</b></div>`:`<div>Strängen räcker. Lösenordet läses från bokstav ${fmt(st)}.</div>`}</div>
+        <p class="note">Steg N lägger till N bokstäver, så efter n steg har strängen ${this.L} + n(n+1)/2 bokstäver. Här behövs ${fmt(st+pw-1)}. Färgen följer bokstaven, så du ser hur seedets bokstäver sprids.</p>`;
+      return}
+    // Del 2: en kolumn per bokstav i lösenordet, positionen på logaritmisk skala.
+    const C=this.chains,L=this.L,k=Math.min(this.max,p);let ci=C.length,h=0,f=0;
+    for(let i=0;i<C.length;i++){const u=Math.max(1,C[i].hop.length);if(k<this.off[i]+u){ci=i;const q=k-this.off[i];h=Math.floor(q);f=q-h;break}}
+    const Lm=78,Rm=18,Tm=22,Bm=64,top=Math.ceil(Math.log10(this.start2+pw)),colW=(W-Lm-Rm)/pw;
+    const Y=v=>Tm+(H-Tm-Bm)*(1-Math.log10(v+1)/top),X=i=>Lm+colW*(i+.5);
+    const sup=n=>String(n).replace(/\d/g,d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d]);
+    x.fillStyle=`hsla(150,45%,45%,.16)`;x.fillRect(Lm,Y(L),W-Lm-Rm,Y(0)-Y(L)+4);
+    x.font='12px Inter,sans-serif';x.textBaseline='middle';x.lineWidth=1;
+    const every=(H-Tm-Bm)/top<17?2:1;
+    for(let e=0;e<=top;e++){const y=Y(10**e-1);x.strokeStyle=line;x.beginPath();x.moveTo(Lm,y);x.lineTo(W-Rm,y);x.stroke();if(e%every)continue;x.fillStyle=muted;x.textAlign='right';x.fillText(e<=3?fmt(10**e):'10'+sup(e),Lm-8,y)}
+    x.fillStyle=leaf;x.textAlign='left';x.font='600 12px Inter,sans-serif';x.fillText('seedet',6,(Y(L)+Y(0))/2+2);
+    const big=Math.max(14,Math.min(30,colW*.7));
+    const arc=(i,a,b,j)=>{const xx=X(i),ya=Y(a),yb=Y(b),bw=Math.min(colW*.38,22)*(j%2?-1:1);return[xx,ya,xx+bw,(ya+yb)/2,xx,yb]};
+    C.forEach((c,i)=>{const xx=X(i),n=c.hop.length,cur=i===ci,past=i<ci;
+      const upto=past?n:cur?h:0;
+      x.lineWidth=cur?2:1.4;
+      for(let j=0;j<upto;j++){const[ax,ay,cx,cy,bx,by]=arc(i,c.pos[j],c.pos[j+1],j);x.strokeStyle=cur?berry:frost;x.globalAlpha=cur?1:.55;x.beginPath();x.moveTo(ax,ay);x.quadraticCurveTo(cx,cy,bx,by);x.stroke()}
+      x.globalAlpha=1;
+      for(let j=0;j<=upto;j++){x.beginPath();x.arc(xx,Y(c.pos[j]),cur?4:3,0,7);x.fillStyle=cur?berry:past?frost:muted;x.fill()}
+      if(cur&&h<n){const[ax,ay,cx,cy,bx,by]=arc(i,c.pos[h],c.pos[h+1],h),e=ease(f),u=1-e;
+        x.globalAlpha=.3;x.strokeStyle=berry;x.lineWidth=1.5;x.beginPath();x.moveTo(ax,ay);x.quadraticCurveTo(cx,cy,bx,by);x.stroke();x.globalAlpha=1;
+        x.beginPath();x.arc(u*u*ax+2*u*e*cx+e*e*bx,u*u*ay+2*u*e*cy+e*e*by,6,0,7);x.fillStyle=berry;x.fill()}
+      if(!past&&!cur){x.beginPath();x.arc(xx,Y(c.pos[0]),3,0,7);x.fillStyle=muted;x.fill()}
+      const landed=past||ci>=C.length;
+      x.textAlign='center';x.font=`700 ${big}px "JetBrains Mono",monospace`;x.fillStyle=landed?frost:line;x.fillText(landed?c.ch:'·',xx,H-Bm/2+6)});
+    if(ci<C.length){const c=C[ci];x.font='600 12px Inter,sans-serif';
+      for(let j=0;j<=Math.min(h+(f>.98?1:0),c.pos.length-1);j++){const t=fmt(c.pos[j]+1),w=x.measureText(t).width,xx=X(ci),right=xx+12+w<W-4;
+        x.textAlign=right?'left':'right';x.lineWidth=4;x.strokeStyle=panel;const tx=right?xx+12:xx-12,ty=Y(c.pos[j]);x.strokeText(t,tx,ty);x.fillStyle=berry;x.fillText(t,tx,ty)}}
+    const done=ci>=C.length,word=C.map((c,i)=>i<ci?c.ch:'·').join(''),c=C[ci],hp=c&&c.hop[h];
+    const seedHtml=[...this.seed].map((s,i)=>`<i${c&&h>=c.hop.length-1&&f>.98&&i===c.pos[c.pos.length-1]?' class="now"':' class="done"'}>${esc(s)}</i>`).join('');
+    $('#r8').innerHTML=`<p class="lbl">Del 2: spåra varje bokstav baklänges</p>
+      <div class="big" style="color:var(--${done?'frost':'ink'});font-family:'JetBrains Mono',monospace;font-size:clamp(26px,3.6vw,44px);white-space:normal;overflow-wrap:anywhere">${esc(word)}</div>
+      <p class="lbl">lösenordet från bokstav nr ${fmt(this.start2)}</p>
+      <div class="row" style="margin-top:10px">${done?`<span class="chip p2">${fmt(this.tot2)} hopp totalt</span>`:`<span class="chip p2">bokstav ${ci+1} av ${pw}</span><span class="chip p2">hopp ${h+1} av ${c.hop.length}</span>`}</div>
+      <div class="tape">${hp?`<div class="now">nr ${fmt(c.pos[h]+1)} ligger i block ${fmt(hp.N)}, plats ${fmt(hp.k+1)} → kopia av nr ${fmt(c.pos[h+1]+1)}</div>`:''}<div>seedet: ${seedHtml}</div></div>
+      <p class="note">Strängen byggs aldrig. Block N är bokstav N till 2N−1 baklänges, så plats k i blocket är en kopia av bokstav 2N−1−k (räknat från 1). Varje hopp tar positionen från ungefär N²/2 till under 2N, ungefär roten ur, så en handfull hopp räcker per bokstav.</p>`;
+  }
 }};
 
 let cur=null;
@@ -746,7 +876,7 @@ $('#c5').addEventListener('click',e=>{const d=days[5],g=d.geo;if(!g)return;const
 $('#k5').addEventListener('click',e=>{const k=e.target.closest('button[data-i]');if(k)days[5].press(+k.dataset.i)});
 $('#ks5').onclick=()=>days[5].reset0();
 
-const route=()=>{const m=/^#dag-(\d+)$/.exec(location.hash),id=m&&days[m[1]]?m[1]:'7';
+const route=()=>{const m=/^#dag-(\d+)$/.exec(location.hash),id=m&&days[m[1]]?m[1]:'8';
   document.querySelectorAll('.day').forEach(s=>s.classList.toggle('on',s.id==='d'+id));
   document.querySelectorAll('.door[data-d]').forEach(a=>a.dataset.d===id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   if(cur&&cur!==days[id])cur.playing=false;cur=days[id];cur.playing=!reduced&&cur.p<cur.max;cur.draw()};

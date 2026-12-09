@@ -8,5 +8,6 @@
   <Project Path="Day6/Day6.csproj" Id="4c0ca67c-b9ea-482f-aae8-3a3f44dc17c6" />
   <Project Path="Day7/Day7.csproj" Id="b63853c2-9a9d-4cd9-a42a-87206e694757" />
   <Project Path="Day8/Day8.csproj" Id="fc49f45c-c9ff-4efd-824d-66d6c3dea126" />
+  <Project Path="Day9/Day9.csproj" Id="76eabc9f-c951-4b34-b607-830cf67b3802" />
   <Project Path="ScratchPad/ScratchPad.csproj" />
 </Solution>

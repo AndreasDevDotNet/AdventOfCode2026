@@ -105,7 +105,8 @@ svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
       <a class="door" href="#dag-6" data-d="6"><b>6</b><span>Obscured Airfield</span></a>
       <a class="door" href="#dag-7" data-d="7"><b>7</b><span>Lava Flows</span></a>
       <a class="door" href="#dag-8" data-d="8"><b>8</b><span>Word Pass</span></a>
-      <span class="door locked"><b>9</b><span>Öppnar imorgon</span></span>
+      <a class="door" href="#dag-9" data-d="9"><b>9</b><span>Peaceful Parlor</span></a>
+      <span class="door locked"><b>10</b><span>Öppnar imorgon</span></span>
     </nav>
   </div>
 </header>
@@ -215,6 +216,18 @@ svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
       <div class="ctrl" data-d="8"></div>
     </aside>
   </section>
+
+  <section class="day" id="d9">
+    <div>
+      <h2>Dag 9: Peaceful Parlor</h2>
+      <p class="lede">Kretskortet ritas ruta för ruta, i den ordning formerna går att lista ut. Varje trasig ruta börjar med alla sex former möjliga. Grannregeln stryker de former som inte går ihop med grannarna, och det är hela del 1. I del 2 tillkommer slingregeln: två rutor i samma kedja får inte anslutas till varandra, för då sluts en slinga som inte går genom hela kortet. När alla rutor är klara går strömmen ett varv runt kretsen.</p>
+      <div class="fig sq"><canvas id="c9" role="img" aria-label="Kretskortet med ledningar som lagas ruta för ruta"></canvas></div>
+    </div>
+    <aside>
+      <div class="read" id="r9"></div>
+      <div class="ctrl" data-d="9"></div>
+    </aside>
+  </section>
 </div></main>
 <footer class="band"><div class="wrap">Byggd som komplement till lösningarna i C#. Ingen puzzle-input är inbyggd, bara exemplen från pusseltexterna.</div></footer>
 <span id="probe" hidden></span>
@@ -267,6 +280,47 @@ function gen7(N,seed){
   const [P,Q,NA,NB,Z,D]=[nm(),nm(),nm(),nm(),nm(),nm()],FA=pk(f),FB=pk(f),rel=(t,s)=>{const r=pos.get(s);return off([t[0]-r[0],t[1]-r[1]])};
   out.push(`${NA} is ${rel(pa,FA)} from ${FA}`,`${NB} is ${rel(pb,FB)} from ${FB}`,`${P} is between ${Q} and ${NA}`,`${Q} is between ${P} and ${NB}`,`${Z} is between ${Q} and ${D}`,`${Z} is between X and ${D}`);
   for(let i=out.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[out[i],out[j]]=[out[j],out[i]]}
+  return out.join('\n')}
+
+// Dag 9: möjliga former som bitmask över '|-F7LJ'. Riktningarna är N, S, W, E, och motsatt riktning till d är d^1.
+const SH9='|-F7LJ',CON9=['NS','EW','SE','SW','NE','NW'],PT9=[2,3,5,7,11,13];
+const PNT9=[...'NSWE'].map(d=>CON9.reduce((m,c,s)=>c.includes(d)?m|1<<s:m,0));
+const pc9=m=>{let n=0;while(m){m&=m-1;n++}return n},one9=m=>31-Math.clz32(m);
+// Grannregeln, och i del 2 även slingregeln, tills inget ändras. ev = varje gång en ruta tappar former, i ordning.
+function solve9(tiles,R,Cn,loop){
+  const sh=tiles.slice(),N=sh.length,ev=[],q=[...Array(N).keys()],traces=sh.filter(Boolean).length;let qi=0,bad=null;
+  const nb=(c,d)=>d===0?(c>=Cn?c-Cn:-1):d===1?(c+Cn<N?c+Cn:-1):d===2?(c%Cn>0?c-1:-1):(c%Cn<Cn-1?c+1:-1);
+  const narrow=(c,a,rule)=>{if(a===sh[c])return false;if(!a){if(bad===null)bad=c;return false}
+    sh[c]=a;ev.push({c,m:a,rule});for(let d=0;d<4;d++){const n=nb(c,d);if(n>=0)q.push(n)}return true};
+  const nrule=c=>{let a=sh[c];for(let d=0;d<4;d++){const n=nb(c,d),o=n<0?0:sh[n],b=PNT9[d^1];if(!(o&b))a&=~PNT9[d];if(o&&!(o&~b))a&=PNT9[d]}return a};
+  const lrule=()=>{const par=[...Array(N).keys()],sz=Array(N).fill(1),f=x=>{while(par[x]!==x)x=par[x]=par[par[x]];return x};
+    for(let c=0;c<N;c++)for(const d of[1,3]){const n=nb(c,d);if(n<0||!sh[c]||sh[c]&~PNT9[d])continue;
+      const a=f(c),b=f(n);if(a===b){if(sz[a]!==traces){bad=c;return false}continue}par[b]=a;sz[a]+=sz[b]}
+    let ch=false;
+    for(let c=0;c<N;c++){const r=f(c);let a=sh[c];if(!a||sz[r]===traces)continue;
+      for(let d=0;d<4;d++){const n=nb(c,d);if(n>=0&&(sh[c]&~PNT9[d])&&f(n)===r)a&=~PNT9[d]}
+      if(narrow(c,a,'l'))ch=true}
+    return ch};
+  do{while(qi<q.length&&bad===null){const c=q[qi++];narrow(c,nrule(c),'n')}}while(loop&&bad===null&&lrule());
+  return{sh,ev,bad,nb}}
+// Påhittat kretskort: ett slumpat uppspännande träd över 2×2-block blir en enda slinga genom alla rutor utom hindren.
+// Sedan visas former tills reglerna räcker för att laga hela kortet.
+function gen9(hb,wb,seed){
+  const R=rng(seed),H=hb*2,W=wb*2,free=[...Array(hb*wb)].map(()=>R()>.1),tree=new Set(),seen=new Set();
+  const st=[free.indexOf(true)];seen.add(st[0]);
+  while(st.length){const b=st[st.length-1],i=Math.floor(b/wb),j=b%wb,ns=[[i-1,j],[i+1,j],[i,j-1],[i,j+1]].filter(([a,c])=>a>=0&&a<hb&&c>=0&&c<wb&&free[a*wb+c]&&!seen.has(a*wb+c));
+    if(!ns.length){st.pop();continue}const[a,c]=ns[Math.floor(R()*ns.length)],n=a*wb+c;seen.add(n);tree.add(b<n?`${b},${n}`:`${n},${b}`);st.push(n)}
+  const con=new Map(),key=(r,c)=>r*W+c,dir=(a,b)=>b===a-W?1:b===a+W?2:b===a-1?4:8;
+  const set=(a,b,on)=>{for(const[x,y]of[[a,b],[b,a]]){const v=con.get(x)||0;con.set(x,on?v|dir(x,y):v&~dir(x,y))}};
+  for(const b of seen){const i=Math.floor(b/wb)*2,j=b%wb*2,tl=key(i,j),tr=key(i,j+1),bl=key(i+1,j),br=key(i+1,j+1);set(tl,tr,1);set(tr,br,1);set(br,bl,1);set(bl,tl,1)}
+  for(const e of tree){const[a,b]=e.split(',').map(Number),i=Math.floor(a/wb)*2,j=a%wb*2;
+    if(b===a+1){set(key(i,j+1),key(i+1,j+1),0);set(key(i,j+2),key(i+1,j+2),0);set(key(i,j+1),key(i,j+2),1);set(key(i+1,j+1),key(i+1,j+2),1)}
+    else{set(key(i+1,j),key(i+1,j+1),0);set(key(i+2,j),key(i+2,j+1),0);set(key(i+1,j),key(i+2,j),1);set(key(i+1,j+1),key(i+2,j+1),1)}}
+  const BY={3:0,12:1,10:2,6:3,9:4,5:5},truth=[...Array(H*W)].map((_,k)=>con.has(k)?1<<BY[con.get(k)]:0);
+  const tiles=truth.map(m=>m&&R()<.12?m:m?63:0);
+  for(let round=0;round<400;round++){const s=solve9(tiles,H,W,true),open=[];for(let k=0;k<tiles.length;k++)if(pc9(s.sh[k])>1)open.push(k);
+    if(!open.length)break;for(let n=Math.max(1,Math.ceil(open.length*.04));n>0;n--){const k=open[Math.floor(R()*open.length)];tiles[k]=truth[k]}}
+  const out=[];for(let r=0;r<H;r++){let s='';for(let c=0;c<W;c++){const m=tiles[r*W+c];s+=!m?'#':m===63?'.':SH9[one9(m)]}out.push(s)}
   return out.join('\n')}
 
 const days={
@@ -840,6 +894,75 @@ const days={
       <div class="tape">${hp?`<div class="now">nr ${fmt(c.pos[h]+1)} ligger i block ${fmt(hp.N)}, plats ${fmt(hp.k+1)} → kopia av nr ${fmt(c.pos[h+1]+1)}</div>`:''}<div>seedet: ${seedHtml}</div></div>
       <p class="note">Strängen byggs aldrig. Block N är bokstav N till 2N−1 baklänges, så plats k i blocket är en kopia av bokstav 2N−1−k (räknat från 1). Varje hopp tar positionen från ungefär N²/2 till under 2N, ungefär roten ur, så en handfull hopp räcker per bokstav.</p>`;
   }
+},
+9:{
+  parts:true,part:1,
+  presets:{
+    'Exemplet (6×6)':'...#..\n......\nF...F.\nL..7..\n......\n...#..',
+    'Lilla ringen (3×3)':'F-7\n|#|\nL-J',
+    'Större exemplet (10×10)':'..........\n.|.F..|...\n..|....-..\n...L.F-..J\nL...#...-.\n.....-...|\n..7#L..|..\n|.........\n..||..-.-.\n..........',
+    'Påhittat 16×16':gen9(8,8,4),
+    'Påhittat 40×40':gen9(20,20,9)},
+  base:()=>{const d=days[9];return Math.max(2,d.max/(d.part===2?11:8))},
+  load(t){
+    const lines=t.replace(/^﻿/,'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+    this.err=null;
+    if(!lines.length||lines.some(l=>l.length!==lines[0].length)||lines.some(l=>/[^#.|\-F7LJ]/.test(l))){this.err='Inputet ska vara ett rektangulärt rutnät av # . | - F 7 L J.';this.setPart();return}
+    const R=lines.length,Cn=lines[0].length,tiles=[...lines.join('')].map(ch=>ch==='#'?0:ch==='.'?63:1<<SH9.indexOf(ch));
+    Object.assign(this,{R,Cn,tiles,damaged:tiles.filter(m=>m===63).length});
+    this.s1=solve9(tiles,R,Cn,false);this.s2=solve9(tiles,R,Cn,true);
+    for(const s of[this.s1,this.s2])s.det=s.ev.map((e,i)=>pc9(e.m)===1?i:-1).filter(i=>i>=0);
+    // Slingans ordning, för strömmen som går runt när allt är lagat.
+    const s=this.s2;this.loop=null;
+    if(s.bad===null&&s.sh.every(m=>!m||pc9(m)===1)){const start=s.sh.findIndex(m=>m),o=[];let prev=-1,cur=start;
+      do{o.push(cur);let nx=-1;for(let d=0;d<4;d++)if(s.sh[cur]&PNT9[d]){const n=s.nb(cur,d);if(n!==prev){nx=n;break}}prev=cur;cur=nx}while(cur!==start&&cur>=0&&o.length<=s.sh.length);
+      if(cur===start)this.loop=o}
+    this.setPart()},
+  setPart(){if(this.err){this.max=0;return}const s=this.part===2?this.s2:this.s1;this.extra=this.part===2&&this.loop?Math.max(4,Math.ceil(s.det.length*.35)):0;this.max=s.det.length+this.extra},
+  render(p){
+    const cv=$('#c9'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+    if(W<60||H<60)return;
+    if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+    const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+    const line=col('line'),muted=col('muted'),berry=col('berry'),frost=col('frost'),ink=col('ink'),leaf=col('leaf');
+    if(this.err){x.fillStyle=muted;x.font='15px Inter,sans-serif';x.textAlign='center';x.fillText(this.err,W/2,H/2,W-40);$('#r9').innerHTML=`<p class="note">${esc(this.err)}</p>`;return}
+    const two=this.part===2,S=two?this.s2:this.s1,det=S.det,k=Math.min(det.length,Math.floor(p)),upto=k?det[k-1]:-1;
+    // Spela upp alla strykningar fram till den k:te bestämda rutan.
+    const cur=this.tiles.slice(),rule=new Uint8Array(cur.length);
+    for(let i=0;i<=upto;i++){const e=S.ev[i];cur[e.c]=e.m;if(pc9(e.m)===1)rule[e.c]=e.rule==='l'?2:1}
+    const lastC=k&&p<=det.length?S.ev[upto].c:-1,{R,Cn}=this,m=12,cs=Math.min((W-2*m)/Cn,(H-2*m)/R),ox=(W-Cn*cs)/2,oy=(H-R*cs)/2;
+    const cx=c=>ox+(c%Cn+.5)*cs,cy=c=>oy+(Math.floor(c/Cn)+.5)*cs,DX=[0,0,-1,1],DY=[-1,1,0,0];
+    const lw=Math.max(1.3,cs*.26),COP='#c08a3e';
+    x.lineCap='round';
+    for(let c=0;c<cur.length;c++){const v=cur[c],X=cx(c),Y=cy(c);
+      if(!v){const g=cs*.78;x.fillStyle=muted;x.globalAlpha=.6;x.beginPath();x.roundRect(X-g/2,Y-g/2,g,g,Math.min(5,g*.18));x.fill();x.globalAlpha=1;continue}
+      if(pc9(v)===1){x.strokeStyle=c===lastC?berry:rule[c]===2?frost:rule[c]===1?leaf:COP;x.lineWidth=c===lastC?lw*1.5:lw;x.beginPath();
+        for(let d=0;d<4;d++)if(v&PNT9[d]){x.moveTo(X,Y);x.lineTo(X+DX[d]*cs/2,Y+DY[d]*cs/2)}x.stroke();continue}
+      // Olöst: en svag punkt, plus stumpar åt de håll som alla återstående former pekar.
+      x.fillStyle=line;x.beginPath();x.arc(X,Y,Math.max(1,cs*.1),0,7);x.fill();
+      x.strokeStyle=muted;x.lineWidth=lw*.7;x.globalAlpha=.7;x.beginPath();
+      for(let d=0;d<4;d++)if(!(v&~PNT9[d])){x.moveTo(X,Y);x.lineTo(X+DX[d]*cs*.3,Y+DY[d]*cs*.3)}x.stroke();x.globalAlpha=1}
+    if(lastC>=0&&cs<9){x.strokeStyle=berry;x.lineWidth=2;x.beginPath();x.arc(cx(lastC),cy(lastC),Math.max(6,cs*1.2),0,7);x.stroke()}
+    // Strömmen: efter sista strykningen går en puls ett varv runt slingan.
+    let lit=0;
+    if(two&&this.loop&&p>det.length){const L=this.loop,q=Math.min(1,(p-det.length)/this.extra);lit=Math.floor(q*L.length);
+      x.strokeStyle=berry;x.lineWidth=lw*1.25;x.beginPath();x.moveTo(cx(L[0]),cy(L[0]));for(let i=1;i<=Math.min(lit,L.length-1);i++)x.lineTo(cx(L[i]),cy(L[i]));if(lit>=L.length)x.closePath();x.stroke();
+      if(lit<L.length){const h=L[lit];x.fillStyle=berry;x.shadowColor=berry;x.shadowBlur=14;x.beginPath();x.arc(cx(h),cy(h),Math.max(3,cs*.32),0,7);x.fill();x.shadowBlur=0}}
+    x.lineCap='butt';
+    let sum=0,known=0,byN=0,byL=0;
+    for(let c=0;c<cur.length;c++){const v=cur[c];if(v&&pc9(v)===1){sum+=PT9[one9(v)]*(1+Math.floor(c/Cn)+1000*(c%Cn));if(rule[c])known++;if(rule[c]===1)byN++;if(rule[c]===2)byL++}}
+    const done=k>=det.length,full=two&&this.loop,where=c=>`rad ${Math.floor(c/Cn)+1}, kolumn ${c%Cn+1}`;
+    const recent=[];for(let i=k-1;i>=0&&recent.length<4;i--){const e=S.ev[det[i]];recent.push(`<div${i===k-1?' class="now"':''}>${where(e.c)} → <b>${SH9[one9(e.m)]}</b> <span style="color:var(--muted)">(${e.rule==='l'?'slingregeln':'grannregeln'})</span></div>`)}
+    const pcol=two?'frost':'berry',left=this.damaged-known;
+    $('#r9').innerHTML=`<p class="lbl">${two?'Del 2: grannregeln och slingregeln':'Del 1: grannregeln, tills inget ändras'}</p>
+      <div class="big" style="color:var(--${done?pcol:'ink'})">${fmt(sum)}</div>
+      <p class="lbl">mikrosekunder att skriva ut ${two&&done&&full?'hela kortet':'de kända ledningarna'}</p>
+      <div class="row" style="margin-top:10px"><span class="chip ${two?'p2':'p1'}">${fmt(known)} av ${fmt(this.damaged)} trasiga bestämda</span>${two?`<span class="chip p2">grannregeln: ${fmt(byN)}</span><span class="chip p2">slingregeln: ${fmt(byL)}</span>`:''}${lit?`<span class="chip p1">strömmen: ${fmt(Math.min(lit,this.loop.length))} av ${fmt(this.loop.length)}</span>`:''}</div>
+      <div class="tape">${recent.join('')}</div>
+      <p class="note">${two
+        ?(done&&!full?`Reglerna räcker inte för ${fmt(left)} rutor i det här inputet.`:'Rutor i samma kedja av säkra anslutningar hör ihop (union-find). En ruta får inte anslutas till en granne i sin egen kedja, för då sluts en slinga som missar resten av kortet. Grönt kommer från grannregeln och blått från slingregeln.')
+        :`En form stryks om den pekar mot en granne som inte kan peka tillbaka, eller låter bli att peka mot en granne som måste peka hit. Kopparfärgade ledningar var hela från början.${done?` ${fmt(left)} trasiga rutor går inte att avgöra.`:''}`}</p>`;
+  }
 }};
 
 let cur=null;
@@ -876,7 +999,7 @@ $('#c5').addEventListener('click',e=>{const d=days[5],g=d.geo;if(!g)return;const
 $('#k5').addEventListener('click',e=>{const k=e.target.closest('button[data-i]');if(k)days[5].press(+k.dataset.i)});
 $('#ks5').onclick=()=>days[5].reset0();
 
-const route=()=>{const m=/^#dag-(\d+)$/.exec(location.hash),id=m&&days[m[1]]?m[1]:'8';
+const route=()=>{const m=/^#dag-(\d+)$/.exec(location.hash),id=m&&days[m[1]]?m[1]:'9';
   document.querySelectorAll('.day').forEach(s=>s.classList.toggle('on',s.id==='d'+id));
   document.querySelectorAll('.door[data-d]').forEach(a=>a.dataset.d===id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   if(cur&&cur!==days[id])cur.playing=false;cur=days[id];cur.playing=!reduced&&cur.p<cur.max;cur.draw()};

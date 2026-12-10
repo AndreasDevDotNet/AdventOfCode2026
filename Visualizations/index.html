@@ -106,7 +106,8 @@ svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
       <a class="door" href="#dag-7" data-d="7"><b>7</b><span>Lava Flows</span></a>
       <a class="door" href="#dag-8" data-d="8"><b>8</b><span>Word Pass</span></a>
       <a class="door" href="#dag-9" data-d="9"><b>9</b><span>Peaceful Parlor</span></a>
-      <span class="door locked"><b>10</b><span>Öppnar imorgon</span></span>
+      <a class="door" href="#dag-10" data-d="10"><b>10</b><span>Icy Expanse</span></a>
+      <span class="door locked"><b>11</b><span>Öppnar imorgon</span></span>
     </nav>
   </div>
 </header>
@@ -228,6 +229,18 @@ svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
       <div class="ctrl" data-d="9"></div>
     </aside>
   </section>
+
+  <section class="day" id="d10">
+    <div>
+      <h2>Dag 10: Icy Expanse</h2>
+      <p class="lede">Varje robot bor i en egen liten labyrint av iskristaller, med ett eget skyddsrum. I del 1 skickas instruktionerna till en robot i taget, så varje robot går sin kortaste väg hem. I del 2 går varje instruktion till alla robotar samtidigt. En robot med vägg framför sig står kvar, och det är så robotarna kan komma i fas. Den kortaste gemensamma sekvensen hittas med A* över alla robotars positioner på en gång.</p>
+      <div class="fig wide"><canvas id="c10" role="img" aria-label="Robotar som går genom labyrinter till sina skyddsrum"></canvas></div>
+    </div>
+    <aside>
+      <div class="read" id="r10"></div>
+      <div class="ctrl" data-d="10"></div>
+    </aside>
+  </section>
 </div></main>
 <footer class="band"><div class="wrap">Byggd som komplement till lösningarna i C#. Ingen puzzle-input är inbyggd, bara exemplen från pusseltexterna.</div></footer>
 <span id="probe" hidden></span>
@@ -322,6 +335,58 @@ function gen9(hb,wb,seed){
     if(!open.length)break;for(let n=Math.max(1,Math.ceil(open.length*.04));n>0;n--){const k=open[Math.floor(R()*open.length)];tiles[k]=truth[k]}}
   const out=[];for(let r=0;r<H;r++){let s='';for(let c=0;c<W;c++){const m=tiles[r*W+c];s+=!m?'#':m===63?'.':SH9[one9(m)]}out.push(s)}
   return out.join('\n')}
+
+const EX10=["###################\n#@#...#@....#@....#\n#.#.#.#.###.#.#####\n#...#.#.#.#.#.#...#\n#.#####.#.#.#.#.#.#\n#....S#...#S#...#S#\n###################", "#########################\n#@..#.#@....#@..#.#@....#\n#.###.#.#####.#.#.#####.#\n#.....#.#...#.#.#.#.#...#\n#####.#.#.###.###.#.#.###\n#....S#....S#....S#....S#\n#########################", "#########################\n#@..#...#@....#.#@......#\n#.#.#.#.#.#####.#.#.#####\n#.#...#.#.#.....#.#.....#\n#.#######.#.###.#.#####.#\n#...#...#.#...#.#.#...#.#\n#.#.#.###.###.#.#.###.#.#\n#.#....S#.....#S#...#..S#\n#########################"];
+// Dag 10: regioner av rutnät. Varje robot bor i ett eget instängt område med exakt ett skyddsrum.
+const DIR10=[[-1,0,'U'],[1,0,'D'],[0,-1,'L'],[0,1,'R']];
+function parse10(t){
+  const blocks=t.replace(/^﻿/,'').replace(/\r/g,'').split(/\n\s*\n/).map(b=>b.split('\n').map(s=>s.trim()).filter(Boolean)).filter(b=>b.length);
+  return blocks.map(lines=>{const R=lines.length,C=Math.max(...lines.map(l=>l.length)),g=lines.map(l=>l.padEnd(C,'#')).join('');return{g,R,C}})}
+// Del 1: varje robots kortaste väg. Del 2: A* över alla robotars positioner, där heuristiken är det svåraste paret
+// (baklänges-BFS från paret av skyddsrum, som i C#-lösningen).
+function solve10({g,R,C}){
+  const N=R*C,wall=k=>k<0||k>=N||g[k]==='#';
+  const step=(k,d)=>{const r=Math.floor(k/C)+DIR10[d][0],c=k%C+DIR10[d][1];if(r<0||r>=R||c<0||c>=C)return k;const n=r*C+c;return wall(n)?k:n};
+  const dist=new Int32Array(N).fill(-1),idx=new Int32Array(N).fill(-1),areas=[];
+  for(let s=0;s<N;s++){if(g[s]!=='S')continue;
+    const tiles=[s];dist[s]=0;idx[s]=0;let robot=-1;
+    for(let i=0;i<tiles.length;i++){const k=tiles[i];if(g[k]==='@')robot=k;for(let d=0;d<4;d++){const n=step(k,d);if(dist[n]<0){dist[n]=dist[k]+1;idx[n]=tiles.length;tiles.push(n)}}}
+    if(robot<0)return{err:'Ett skyddsrum saknar robot i sitt område.'};
+    areas.push({robot,shelter:s,tiles})}
+  const robots=[...g].reduce((a,ch,k)=>ch==='@'?a.concat(k):a,[]);
+  if(!areas.length||robots.length!==areas.length)return{err:'Varje robot ska ha ett eget område med exakt ett skyddsrum.'};
+  // Del 1: gå nedför avstånden till skyddsrummet.
+  const p1=areas.map(a=>{const path=[a.robot];let k=a.robot,m='';while(dist[k]>0){for(let d=0;d<4;d++){const n=step(k,d);if(n!==k&&dist[n]===dist[k]-1){k=n;m+=DIR10[d][2];break}}path.push(k)}return{path,moves:m}});
+  // Del 2: par-tabeller.
+  for(const a of areas)a.prev=[0,1,2,3].map(d=>a.tiles.map(k=>{const o=[],r=Math.floor(k/C)-DIR10[d][0],c=k%C-DIR10[d][1],b=r*C+c;
+    if(r>=0&&r<R&&c>=0&&c<C&&!wall(b))o.push(idx[b]);if(step(k,d)===k)o.push(idx[k]);return o}));
+  const n=areas.length,pairs=[];
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const A=areas[i],B=areas[j],w=B.tiles.length,t=new Int32Array(A.tiles.length*w).fill(-1),q=new Int32Array(t.length);
+    let h=0,e=0;t[0]=0;q[e++]=0;
+    while(h<e){const p=q[h++],ia=Math.floor(p/w),ib=p%w;for(let d=0;d<4;d++)for(const pa of A.prev[d][ia])for(const pb of B.prev[d][ib]){const x=pa*w+pb;if(t[x]<0){t[x]=t[p]+1;q[e++]=x}}}
+    pairs.push({i,j,w,t})}
+  const H=s=>{let h=0;for(let i=0;i<n;i++)h=Math.max(h,dist[s[i]]);for(const P of pairs){const v=P.t[idx[s[P.i]]*P.w+idx[s[P.j]]];if(v<0)return Infinity;if(v>h)h=v}return h};
+  const start=areas.map(a=>a.robot),key=s=>s.join(','),best=new Map([[key(start),0]]),from=new Map();
+  const heap=[],push=(f,v)=>{heap.push([f,v]);let i=heap.length-1;while(i){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}};
+  const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let i=0;for(;;){const l=2*i+1,r=l+1;let m=i;if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m}}return top[1]};
+  push(H(start),[start,0]);let goal=null,expanded=0;
+  while(heap.length){const[s,m]=pop(),k=key(s);if(m>best.get(k))continue;expanded++;
+    if(s.every(c=>g[c]==='S')){goal=k;break}
+    for(let d=0;d<4;d++){const nx=s.map(c=>step(c,d)),nk=key(nx),h=H(nx);if(h===Infinity)continue;
+      if(m+1<(best.get(nk)??Infinity)){best.set(nk,m+1);from.set(nk,[k,d]);push(m+1+h,[nx,m+1])}}}
+  if(goal===null)return{err:'Robotarna kan aldrig stå i skyddsrummen samtidigt.'};
+  let m2='';for(let k=goal;from.has(k);){const[p,d]=from.get(k);m2=DIR10[d][2]+m2;k=p}
+  const steps=[start];for(const ch of m2){const d='UDLR'.indexOf(ch);steps.push(steps[steps.length-1].map(c=>step(c,d)))}
+  return{areas,p1,m2,steps,states:best.size,expanded}}
+// Påhittad region: k labyrinter sida vid sida, roboten högst upp till vänster och skyddsrummet någonstans längst ner.
+function gen10(k,w,h,seed){
+  const R=rng(seed),H=2*h+1,W=k*2*w+1,g=[...Array(H)].map(()=>Array(W).fill('#'));
+  for(let j=0;j<k;j++){const x0=j*2*w,seen=new Set(['0,0']),st=[[0,0]];g[1][x0+1]='.';
+    while(st.length){const[r,c]=st[st.length-1],ns=[[r-1,c],[r+1,c],[r,c-1],[r,c+1]].filter(([a,b])=>a>=0&&a<h&&b>=0&&b<w&&!seen.has(a+','+b));
+      if(!ns.length){st.pop();continue}const[a,b]=ns[Math.floor(R()*ns.length)];seen.add(a+','+b);
+      g[2*a+1][x0+2*b+1]='.';g[r+a+1][x0+c+b+1]='.';st.push([a,b])}
+    g[1][x0+1]='@';g[2*h-1][x0+2*(Math.floor(w/2)+Math.floor(R()*Math.ceil(w/2)))+1]='S'}
+  return g.map(r=>r.join('')).join('\n')}
 
 const days={
 1:{
@@ -963,6 +1028,77 @@ const days={
         ?(done&&!full?`Reglerna räcker inte för ${fmt(left)} rutor i det här inputet.`:'Rutor i samma kedja av säkra anslutningar hör ihop (union-find). En ruta får inte anslutas till en granne i sin egen kedja, för då sluts en slinga som missar resten av kortet. Grönt kommer från grannregeln och blått från slingregeln.')
         :`En form stryks om den pekar mot en granne som inte kan peka tillbaka, eller låter bli att peka mot en granne som måste peka hit. Kopparfärgade ledningar var hela från början.${done?` ${fmt(left)} trasiga rutor går inte att avgöra.`:''}`}</p>`;
   }
+},
+10:{
+  parts:true,part:1,
+  presets:{
+    'Exemplet, alla tre regionerna':EX10.join('\n\n'),
+    'Exemplet, region 1':EX10[0],
+    'Exemplet, region 2':EX10[1],
+    'Exemplet, region 3':EX10[2],
+    'Påhittat: sex små labyrinter':gen10(6,4,3,3),
+    'Påhittat: tre stora labyrinter':gen10(3,9,7,5)},
+  base:()=>{const d=days[10];return Math.max(3,d.max/12)},
+  load(t){
+    this.err=null;const regs=parse10(t);
+    if(!regs.length||regs.some(r=>/[^#.@S]/.test(r.g))){this.err='Inputet ska vara regioner av # . @ S, åtskilda av tomma rader.';this.setPart();return}
+    this.regs=regs.map(r=>Object.assign(r,solve10(r)));
+    const bad=this.regs.find(r=>r.err);if(bad){this.err=bad.err;this.setPart();return}
+    // Del 1: robotarna i en region går en i taget, så varje robot har en starttid.
+    for(const r of this.regs){let t0=0;r.t1=r.p1.map(p=>{const s=t0;t0+=p.moves.length;return s});r.n1=t0}
+    this.setPart()},
+  setPart(){if(this.err){this.max=0;return}this.max=Math.max(...this.regs.map(r=>this.part===2?r.m2.length:r.n1))},
+  render(p){
+    const cv=$('#c10'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+    if(W<60||H<60)return;
+    if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+    const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+    const muted=col('muted'),frost=col('frost'),leaf=col('leaf'),ink=col('ink'),berry=col('berry');
+    if(this.err){x.fillStyle=muted;x.font='15px Inter,sans-serif';x.textAlign='center';x.fillText(this.err,W/2,H/2,W-40);$('#r10').innerHTML=`<p class="note">${esc(this.err)}</p>`;return}
+    const two=this.part===2,regs=this.regs,m=14,gap=10,rows=regs.reduce((s,r)=>s+r.R,0),cols=Math.max(...regs.map(r=>r.C));
+    const cs=Math.min((W-2*m)/cols,(H-2*m-gap*(regs.length-1))/rows),ox=(W-cols*cs)/2;
+    let oy=(H-rows*cs-gap*(regs.length-1))/2;
+    const hue=i=>`hsl(${(i*137.5+20)%360} 70% 52%)`;
+    // Var står robot i vid tiden p? Mellan två rutor glider den, så rörelsen syns.
+    const at=(path,t)=>{t=Math.max(0,Math.min(path.length-1,t));const a=Math.floor(t),b=Math.min(path.length-1,a+1),f=t-a;return[path[a],path[b],f]};
+    let sent=0;const tapes=[];
+    regs.forEach((r,ri)=>{
+      const X=k=>ox+(k%r.C+.5)*cs,Y=k=>oy+(Math.floor(k/r.C)+.5)*cs;
+      // Iskristaller som väggar, med en ljus kant.
+      x.fillStyle=frost;x.globalAlpha=.16;
+      for(let k=0;k<r.g.length;k++)if(r.g[k]==='#')x.fillRect(ox+(k%r.C)*cs,oy+Math.floor(k/r.C)*cs,cs+.5,cs+.5);
+      x.globalAlpha=1;
+      const paths=r.areas.map((a,i)=>two?r.steps.map(s=>s[i]):r.p1[i].path);
+      const tOf=i=>two?p:p-r.t1[i],len=two?r.m2.length:r.n1,now=Math.min(p,len);sent+=Math.floor(now);
+      r.areas.forEach((a,i)=>{const sx=X(a.shelter),sy=Y(a.shelter),z=cs*.36,[k0,k1,f]=at(paths[i],tOf(i)),home=f===0&&r.g[k0]==='S';
+        // Skyddsrummet: ett litet hus i robotens färg.
+        x.strokeStyle=hue(i);x.lineWidth=Math.max(1,cs*.09);x.globalAlpha=home?1:.55;x.beginPath();
+        x.moveTo(sx-z,sy+z);x.lineTo(sx-z,sy-z*.2);x.lineTo(sx,sy-z);x.lineTo(sx+z,sy-z*.2);x.lineTo(sx+z,sy+z);x.closePath();x.stroke();x.globalAlpha=1;
+        // Spåret hittills.
+        const t=Math.max(0,tOf(i)),n=Math.min(paths[i].length-1,Math.floor(t));
+        if(n>0||f>0){x.strokeStyle=hue(i);x.globalAlpha=.4;x.lineWidth=Math.max(1,cs*.16);x.lineCap='round';x.lineJoin='round';x.beginPath();x.moveTo(X(paths[i][0]),Y(paths[i][0]));
+          for(let s=1;s<=n;s++)x.lineTo(X(paths[i][s]),Y(paths[i][s]));x.lineTo(X(k0)+(X(k1)-X(k0))*f,Y(k0)+(Y(k1)-Y(k0))*f);x.stroke();x.globalAlpha=1}
+        // Roboten. I del 1 är det bara en robot i taget som rör sig.
+        const active=two?p<len:tOf(i)>=0&&tOf(i)<r.p1[i].moves.length,rx=X(k0)+(X(k1)-X(k0))*f,ry=Y(k0)+(Y(k1)-Y(k0))*f;
+        x.fillStyle=hue(i);if(home){x.shadowColor=hue(i);x.shadowBlur=12}
+        x.beginPath();x.arc(rx,ry,Math.max(2.5,cs*(active&&!two?.42:.34)),0,7);x.fill();x.shadowBlur=0;
+        if(active&&!two){x.strokeStyle=ink;x.lineWidth=1.5;x.stroke()}});
+      // Instruktionsremsan för regionen.
+      const all=two?r.m2:r.p1.map(q=>q.moves).join(''),cut=Math.floor(now),lo=Math.max(0,cut-24),hi=Math.min(all.length,lo+48);
+      const ar={U:'↑',D:'↓',L:'←',R:'→'};let s='';
+      for(let c=lo;c<hi;c++){if(!two&&c&&r.t1.includes(c))s+=' ';s+=`<i class="${c<cut?'done':c===cut&&p<len?'now':''}">${ar[all[c]]}</i>`}
+      tapes.push(`<div><b>R${ri+1}</b> ${lo?'… ':''}${s}${hi<all.length?' …':''} <span style="color:var(--muted)">${fmt(Math.min(cut,all.length))} av ${fmt(all.length)}</span></div>`);
+      oy+=r.R*cs+gap});
+    const done=p>=this.max,tot=regs.map(r=>two?r.m2.length:r.n1),prod=tot.reduce((a,b)=>a*BigInt(b),1n),pcol=two?'frost':'berry';
+    $('#r10').innerHTML=`<p class="lbl">${two?'Del 2: samma instruktion till alla robotar':'Del 1: en robot i taget, kortaste vägen'}</p>
+      <div class="big" style="color:var(--${done?pcol:'ink'})">${done?prod.toLocaleString('sv-SE'):fmt(sent)}</div>
+      <p class="lbl">${done?'produkten av regionernas minsta antal instruktioner':'instruktioner skickade hittills'}</p>
+      <div class="row" style="margin-top:10px">${tot.map((n,i)=>`<span class="chip ${two?'p2':'p1'}">R${i+1}: ${fmt(n)}</span>`).join('')}</div>
+      <div class="tape">${tapes.join('')}</div>
+      <p class="note">${two
+        ?`Varje instruktion går till alla robotar, och den som har vägg framför sig står kvar. Det är så robotarna kommer i fas med varandra. Sökningen är A* över alla robotars positioner samtidigt. Den styrs av det svåraste robotparet, vars avstånd räknas ut i förväg baklänges från paret av skyddsrum. Den behövde ${fmt(regs.reduce((s,r)=>s+r.states,0))} tillstånd.`
+        :'Varje robot bor i ett eget instängt område med exakt ett skyddsrum, så de kan aldrig krocka. Svaret för en region är summan av robotarnas kortaste vägar.'}</p>`;
+  }
 }};
 
 let cur=null;
@@ -999,7 +1135,7 @@ $('#c5').addEventListener('click',e=>{const d=days[5],g=d.geo;if(!g)return;const
 $('#k5').addEventListener('click',e=>{const k=e.target.closest('button[data-i]');if(k)days[5].press(+k.dataset.i)});
 $('#ks5').onclick=()=>days[5].reset0();
 
-const route=()=>{const m=/^#dag-(\d+)$/.exec(location.hash),id=m&&days[m[1]]?m[1]:'9';
+const route=()=>{const m=/^#dag-(\d+)$/.exec(location.hash),id=m&&days[m[1]]?m[1]:'10';
   document.querySelectorAll('.day').forEach(s=>s.classList.toggle('on',s.id==='d'+id));
   document.querySelectorAll('.door[data-d]').forEach(a=>a.dataset.d===id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   if(cur&&cur!==days[id])cur.playing=false;cur=days[id];cur.playing=!reduced&&cur.p<cur.max;cur.draw()};

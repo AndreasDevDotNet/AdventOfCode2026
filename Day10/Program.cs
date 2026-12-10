@@ -4,6 +4,7 @@ using Pos = (int r, int c);
 Console.WriteLine("--- Day 10: Icy Expanse ---");
 
 Pos[] directions = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+const int Unreachable = int.MaxValue;
 
 var regions = (await File.ReadAllTextAsync("Input.txt"))
     .SplitByDoubleNewline()
@@ -15,7 +16,8 @@ var regions = (await File.ReadAllTextAsync("Input.txt"))
 Console.WriteLine($"Part 1: {regions.Aggregate(1L, (product, region) => product * region.areas.Sum(area => area.Distances[area.Robot]))}");
 Console.WriteLine($"Part 2: {regions.Aggregate(1L, (product, region) => product * BroadcastMoves(region.map, region.areas))}");
 
-// One area per shelter: the robot that lives there and every tile's distance to the shelter.
+// One area per shelter: the robot that lives there, every tile's distance to the shelter,
+// and for the pair tables an index per tile plus, per direction, the tiles a robot can step from to land on it.
 Area[] FindAreas(char[][] map)
 {
     var tiles = map.SelectMany((row, r) => row.Select((tile, c) => (pos: (r, c), tile))).ToArray();
@@ -27,7 +29,12 @@ Area[] FindAreas(char[][] map)
         var robot = distances.Keys.Where(robots.Contains).DefaultIfEmpty((-1, -1)).Single();
         if (robot == (-1, -1))
             throw new InvalidOperationException($"Shelter at {t.pos} cannot reach any robot.");
-        return new Area(robot, distances);
+        var areaTiles = distances.Keys.ToArray();
+        var index = areaTiles.Index().ToDictionary(x => x.Item, x => x.Index);
+        var previous = directions
+            .Select(direction => areaTiles.Select(pos => Previous(map, pos, direction).Select(p => index[p]).ToArray()).ToArray())
+            .ToArray();
+        return new Area(robot, t.pos, distances, areaTiles, index, previous);
     }).ToArray();
 }
 
@@ -52,7 +59,7 @@ Dictionary<Pos, int> DistancesFrom(char[][] map, Pos start)
 // A* over the positions of all robots at once, where every instruction moves every robot that can move.
 int BroadcastMoves(char[][] map, Area[] areas)
 {
-    var pairTables = BuildPairTables(map, areas);
+    var pairTables = BuildPairTables(areas);
 
     var start = areas.Select(area => area.Robot).ToArray();
     var best = new Dictionary<string, int> { [Key(start)] = 0 };
@@ -71,10 +78,11 @@ int BroadcastMoves(char[][] map, Area[] areas)
         {
             var next = state.Select(pos => Step(map, pos, direction)).ToArray();
             var key = Key(next);
-            if (moves + 1 < best.GetValueOrDefault(key, int.MaxValue))
+            int h = H(next);
+            if (h != Unreachable && moves + 1 < best.GetValueOrDefault(key, int.MaxValue))
             {
                 best[key] = moves + 1;
-                queue.Enqueue((next, moves + 1), moves + 1 + H(next));
+                queue.Enqueue((next, moves + 1), moves + 1 + h);
             }
         }
     }
@@ -87,8 +95,8 @@ int BroadcastMoves(char[][] map, Area[] areas)
         int h = 0;
         for (int i = 0; i < state.Length; i++)
             h = Math.Max(h, areas[i].Distances[state[i]]);
-        foreach (var ((i, j), table) in pairTables)
-            h = Math.Max(h, table[(state[i], state[j])]);
+        foreach (var table in pairTables)
+            h = Math.Max(h, table.Moves[areas[table.I].Index[state[table.I]] * areas[table.J].Tiles.Length + areas[table.J].Index[state[table.J]]]);
         return h;
     }
 
@@ -96,39 +104,40 @@ int BroadcastMoves(char[][] map, Area[] areas)
 }
 
 // For each pair of robots: the fewest broadcast instructions that put both in their shelters at once, from every combination of positions.
-// Pairs with very large areas are skipped; the single-robot distances are enough there.
-Dictionary<(int i, int j), Dictionary<(Pos, Pos), int>> BuildPairTables(char[][] map, Area[] areas)
+// Built with a BFS backwards from the pair of shelters, so every pair of positions is visited once.
+List<PairTable> BuildPairTables(Area[] areas)
 {
-    var tables = new Dictionary<(int i, int j), Dictionary<(Pos, Pos), int>>();
+    var tables = new List<PairTable>();
 
     for (int i = 0; i < areas.Length; i++)
     for (int j = i + 1; j < areas.Length; j++)
     {
-        if (areas[i].Distances.Count * areas[j].Distances.Count > 100_000)
-            continue;
+        var (a, b) = (areas[i], areas[j]);
+        int width = b.Tiles.Length;
+        var moves = new int[a.Tiles.Length * width];
+        Array.Fill(moves, Unreachable);
 
-        var table = new Dictionary<(Pos, Pos), int>();
-        foreach (var (a, distanceA) in areas[i].Distances)
-            foreach (var (b, distanceB) in areas[j].Distances)
-                table[(a, b)] = distanceA == 0 && distanceB == 0 ? 0 : int.MaxValue;
+        int goal = a.Index[a.Shelter] * width + b.Index[b.Shelter];
+        moves[goal] = 0;
+        var queue = new Queue<int>([goal]);
 
-        // Keep improving until stable: a pair needs one more instruction than the best pair it can reach in one move.
-        bool changed = true;
-        while (changed)
+        while (queue.TryDequeue(out int pair))
         {
-            changed = false;
-            foreach (var (a, b) in table.Keys.ToArray())
-            {
-                int min = directions.Min(d => table[(Step(map, a, d), Step(map, b, d))]);
-                if (min != int.MaxValue && min + 1 < table[(a, b)])
-                {
-                    table[(a, b)] = min + 1;
-                    changed = true;
-                }
-            }
+            var (indexA, indexB) = (pair / width, pair % width);
+            for (int d = 0; d < directions.Length; d++)
+                foreach (int previousA in a.Previous[d][indexA])
+                    foreach (int previousB in b.Previous[d][indexB])
+                    {
+                        int previous = previousA * width + previousB;
+                        if (moves[previous] == Unreachable)
+                        {
+                            moves[previous] = moves[pair] + 1;
+                            queue.Enqueue(previous);
+                        }
+                    }
         }
 
-        tables[(i, j)] = table;
+        tables.Add(new PairTable(i, j, moves));
     }
 
     return tables;
@@ -141,4 +150,17 @@ static Pos Step(char[][] map, Pos pos, Pos direction)
     return map[next.r][next.c] == '#' ? pos : next;
 }
 
-record Area(Pos Robot, Dictionary<Pos, int> Distances);
+// Every position a robot can come from to end up on pos after one step in direction: the tile behind it, or pos itself if it bumps into a wall.
+static IEnumerable<Pos> Previous(char[][] map, Pos pos, Pos direction)
+{
+    var behind = (r: pos.r - direction.r, c: pos.c - direction.c);
+    if (map[behind.r][behind.c] != '#')
+        yield return behind;
+    if (map[pos.r + direction.r][pos.c + direction.c] == '#')
+        yield return pos;
+}
+
+record Area(Pos Robot, Pos Shelter, Dictionary<Pos, int> Distances, Pos[] Tiles, Dictionary<Pos, int> Index, int[][][] Previous);
+
+// Moves[indexA * tilesB + indexB] is the fewest instructions for robots I and J to reach their shelters together.
+record PairTable(int I, int J, int[] Moves);

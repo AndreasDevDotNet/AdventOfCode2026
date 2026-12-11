@@ -2,6 +2,7 @@
   <Project Path="../AoCToolbox/AoCToolbox.csproj" />
   <Project Path="Day1/Day1.csproj" />
   <Project Path="Day10/Day10.csproj" Id="34d517af-b007-4d47-af3c-e6fbf028e6aa" />
+  <Project Path="Day11/Day11.csproj" Id="4a217128-ef32-4837-8868-97feecb68dee" />
   <Project Path="Day2/Day2.csproj" Id="55aba2f9-fdc9-4035-a488-6f8e01e5f1e7" />
   <Project Path="Day3/Day3.csproj" Id="b3b0800b-0fc8-4d17-a502-916562514335" />
   <Project Path="Day4/Day4.csproj" Id="714ede26-8b61-4d0f-b0c9-1b6efe354d36" />

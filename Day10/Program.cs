@@ -110,34 +110,36 @@ List<PairTable> BuildPairTables(Area[] areas)
     var tables = new List<PairTable>();
 
     for (int i = 0; i < areas.Length; i++)
-    for (int j = i + 1; j < areas.Length; j++)
     {
-        var (a, b) = (areas[i], areas[j]);
-        int width = b.Tiles.Length;
-        var moves = new int[a.Tiles.Length * width];
-        Array.Fill(moves, Unreachable);
-
-        int goal = a.Index[a.Shelter] * width + b.Index[b.Shelter];
-        moves[goal] = 0;
-        var queue = new Queue<int>([goal]);
-
-        while (queue.TryDequeue(out int pair))
+        for (int j = i + 1; j < areas.Length; j++)
         {
-            var (indexA, indexB) = (pair / width, pair % width);
-            for (int d = 0; d < directions.Length; d++)
-                foreach (int previousA in a.Previous[d][indexA])
-                    foreach (int previousB in b.Previous[d][indexB])
-                    {
-                        int previous = previousA * width + previousB;
-                        if (moves[previous] == Unreachable)
-                        {
-                            moves[previous] = moves[pair] + 1;
-                            queue.Enqueue(previous);
-                        }
-                    }
-        }
+            var (a, b) = (areas[i], areas[j]);
+            int width = b.Tiles.Length;
+            var moves = new int[a.Tiles.Length * width];
+            Array.Fill(moves, Unreachable);
 
-        tables.Add(new PairTable(i, j, moves));
+            int goal = a.Index[a.Shelter] * width + b.Index[b.Shelter];
+            moves[goal] = 0;
+            var queue = new Queue<int>([goal]);
+
+            while (queue.TryDequeue(out int pair))
+            {
+                var (indexA, indexB) = (pair / width, pair % width);
+                for (int d = 0; d < directions.Length; d++)
+                    foreach (int previousA in a.Previous[d][indexA])
+                        foreach (int previousB in b.Previous[d][indexB])
+                        {
+                            int previous = previousA * width + previousB;
+                            if (moves[previous] == Unreachable)
+                            {
+                                moves[previous] = moves[pair] + 1;
+                                queue.Enqueue(previous);
+                            }
+                        }
+            }
+
+            tables.Add(new PairTable(i, j, moves));
+        }
     }
 
     return tables;

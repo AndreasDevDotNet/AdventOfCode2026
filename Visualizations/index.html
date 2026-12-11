@@ -107,7 +107,8 @@ svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
       <a class="door" href="#dag-8" data-d="8"><b>8</b><span>Word Pass</span></a>
       <a class="door" href="#dag-9" data-d="9"><b>9</b><span>Peaceful Parlor</span></a>
       <a class="door" href="#dag-10" data-d="10"><b>10</b><span>Icy Expanse</span></a>
-      <span class="door locked"><b>11</b><span>Öppnar imorgon</span></span>
+      <a class="door" href="#dag-11" data-d="11"><b>11</b><span>Sprawling Warehouse</span></a>
+      <span class="door locked"><b>12</b><span>Öppnar imorgon</span></span>
     </nav>
   </div>
 </header>
@@ -239,6 +240,18 @@ svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
     <aside>
       <div class="read" id="r10"></div>
       <div class="ctrl" data-d="10"></div>
+    </aside>
+  </section>
+
+  <section class="day" id="d11">
+    <div>
+      <h2>Dag 11: Sprawling Warehouse</h2>
+      <p class="lede">Lagerprogrammet är en lista med rader. Varje rad flyttar acc (acc + c) eller speglar den (c − acc), ibland bara om acc ligger på rätt sida om en gräns. Raderna läses uppifrån och ned, och talaxeln går i sidled. I del 1 körs programmet framåt från 2026, och punkten vandrar nedåt rad för rad. I del 2 söks alla startvärden som slutar på 2026. De är för många för att prova ett i taget, så programmet körs baklänges med intervall. Varje rad görs ogjord, villkoret klipper bort det som inte stämmer, och intervall som rör varandra slås ihop.</p>
+      <div class="fig wide"><canvas id="c11" role="img" aria-label="Programmet rad för rad, med acc som en punkt framåt och som intervall baklänges"></canvas></div>
+    </div>
+    <aside>
+      <div class="read" id="r11"></div>
+      <div class="ctrl" data-d="11"></div>
     </aside>
   </section>
 </div></main>
@@ -387,6 +400,46 @@ function gen10(k,w,h,seed){
       g[2*a+1][x0+2*b+1]='.';g[r+a+1][x0+c+b+1]='.';st.push([a,b])}
     g[1][x0+1]='@';g[2*h-1][x0+2*(Math.floor(w/2)+Math.floor(R()*Math.ceil(w/2)))+1]='S'}
   return g.map(r=>r.join('')).join('\n')}
+
+const EX11="acc = acc + 48 if acc < 460\nacc = 1538 - acc\nacc = 2109 - acc if acc > 1055\nacc = acc + 513\nacc = acc + -8 if acc > 1554\nacc = 3937 - acc\nacc = 4773 - acc if acc > 2385\nacc = acc + 1 if acc > 2380\nacc = 4765 - acc if acc < 2382\nacc = acc + -1 if acc < 2384\nacc = 4769 - acc if acc < 2385\nacc = acc + -359";
+function parse11(t){
+  const prog=[];
+  for(const raw of t.split(/\r?\n/)){const s=raw.trim();if(!s)continue;
+    const m=/^acc\s*=\s*(acc|-?\d+)\s*([+-])\s*(acc|-?\d+)(?:\s+if\s+acc\s*([<>])\s*(-?\d+))?$/.exec(s);
+    if(!m||(m[1]==='acc')===(m[3]==='acc'))return{err:`Raden "${s.slice(0,40)}" går inte att läsa.`};
+    // acc + c, acc - c och c + acc flyttar acc. c - acc speglar den.
+    const refl=m[1]!=='acc'&&m[2]==='-',c=Number(m[1]==='acc'?m[3]:m[1]),val=m[1]==='acc'&&m[2]==='-'?-c:c;
+    prog.push({text:s,refl,val,cond:m[4]?{less:m[4]==='<',T:Number(m[5])}:null})}
+  return prog.length?{prog}:{err:'Inputet ska vara rader som acc = acc + 48 if acc < 460.'}}
+function solve11(prog,target=2026){
+  const n=prog.length,xs=[target],ran=[];
+  for(const q of prog){const a=xs[xs.length-1],ok=!q.cond||(q.cond.less?a<q.cond.T:a>q.cond.T);ran.push(ok);xs.push(ok?(q.refl?q.val-a:a+q.val):a)}
+  // Del 2 baklänges. Varje rad blir en platt lista [lo,hi,lo,hi,...] och en typ per intervall:
+  // 1 = raden kördes, 2 = raden hoppades över, 3 = båda (sammanslaget).
+  const rows=new Array(n+1);rows[n]={iv:Float64Array.of(target,target),kind:Uint8Array.of(1)};
+  for(let i=n-1;i>=0;i--){const q=prog[i],S=rows[i+1],parts=[];
+    const runLo=q.cond&&!q.cond.less?q.cond.T+1:-Infinity,runHi=q.cond&&q.cond.less?q.cond.T-1:Infinity;
+    for(let k=0;k<S.iv.length;k+=2){const a=S.iv[k],b=S.iv[k+1];
+      const u=Math.max(q.refl?q.val-b:a-q.val,runLo),v=Math.min(q.refl?q.val-a:b-q.val,runHi);if(u<=v)parts.push([u,v,1]);
+      if(q.cond){const x=Math.max(a,q.cond.less?q.cond.T:-Infinity),y=Math.min(b,q.cond.less?Infinity:q.cond.T);if(x<=y)parts.push([x,y,2])}}
+    parts.sort((p,r)=>p[0]-r[0]);const out=[];
+    for(const p of parts){const l=out[out.length-1];if(l&&p[0]<=l[1]+1){if(p[1]>l[1])l[1]=p[1];l[2]|=p[2]}else out.push(p)}
+    const iv=new Float64Array(out.length*2),kind=new Uint8Array(out.length);out.forEach((p,k)=>{iv[2*k]=p[0];iv[2*k+1]=p[1];kind[k]=p[2]});
+    rows[i]={iv,kind}}
+  const count=r=>{let s=0;for(let k=0;k<r.iv.length;k+=2)s+=r.iv[k+1]-r.iv[k]+1;return s};
+  const r1=[Math.min(...xs),Math.max(...xs)],r2=[Math.min(...rows.map(r=>r.iv.length?r.iv[0]:target)),Math.max(...rows.map(r=>r.iv.length?r.iv[r.iv.length-1]:target))];
+  return{xs,ran,rows,count,r1,r2}}
+// Slumpat program i samma stil som exemplet: speglingar runt där acc är, vikningar och små flyttar.
+function gen11(n,seed){
+  for(let s=seed;;s++){const R=rng(s),ri=(a,b)=>a+Math.floor(R()*(b-a+1)),out=[];let acc=2026;
+    for(let i=0;i<n;i++){const t=R();
+      if(t<.3){const c=2*acc+ri(-300,300);out.push(`acc = ${c} - acc`);acc=c-acc}
+      else if(t<.6){const c=2*acc+ri(-60,60),T=Math.floor(c/2)+ri(-3,3);out.push(`acc = ${c} - acc if acc ${R()<.5?'>':'<'} ${T}`)}
+      else{const d=ri(-40,40)||7;out.push(R()<.5?`acc = acc + ${d}`:`acc = acc + ${d} if acc ${R()<.5?'<':'>'} ${acc+ri(-30,30)}`)}}
+    const S=solve11(parse11(out.join('\n')).prog),a=S.count(S.rows[0]);
+    if(a>=20&&a<=400&&S.rows[0].iv.length>=12)return out.join('\n')}}
+// Ett papper som viks på mitten om och om igen. Varje vikning dubblar antalet startvärden som landar på 2026.
+function fold11(k){const out=[];for(let j=k;j>=1;j--){const w=2**j-1;out.push(`acc = ${2*2026+w} - acc if acc > ${2026+(w-1)/2}`)}return out.join('\n')}
 
 const days={
 1:{
@@ -1099,6 +1152,106 @@ const days={
         ?`Varje instruktion går till alla robotar, och den som har vägg framför sig står kvar. Det är så robotarna kommer i fas med varandra. Sökningen är A* över alla robotars positioner samtidigt. Den styrs av det svåraste robotparet, vars avstånd räknas ut i förväg baklänges från paret av skyddsrum. Den behövde ${fmt(regs.reduce((s,r)=>s+r.states,0))} tillstånd.`
         :'Varje robot bor i ett eget instängt område med exakt ett skyddsrum, så de kan aldrig krocka. Svaret för en region är summan av robotarnas kortaste vägar.'}</p>`;
   }
+},
+11:{
+  parts:true,part:1,
+  presets:{
+    'Exemplet (12 rader)':EX11,
+    'Påhittat: 16 rader':gen11(16,2913),
+    'Påhittat: 40 rader':gen11(40,1990),
+    'Påhittat: ett papper som viks sex gånger':fold11(6)},
+  base:()=>Math.max(1.5,days[11].max/10),
+  load(t){const r=parse11(t);this.err=r.err||null;if(!this.err){this.prog=r.prog;this.S=solve11(r.prog)}this.setPart()},
+  setPart(){this.cache=this.zcache=null;this.max=this.err?0:this.prog.length},
+  // Intervallen för rad j i pixlar. Intervall som hamnar i samma pixel slås ihop, så stora input går att rita.
+  spans(j,X,key,store='cache'){
+    if(!this[store]||this[store].key!==key)this[store]={key,rows:[]};
+    const c=this[store].rows;if(c[j])return c[j];
+    const{iv,kind}=this.S.rows[j],out=[];
+    for(let q=0;q<kind.length;q++){let a=X(iv[2*q]-.5),b=X(iv[2*q+1]+.5);if(b-a<2){const m=(a+b)/2;a=m-1;b=m+1}
+      const l=out[out.length-1];if(l&&a<=l[1]+.5&&l[2]===kind[q])l[1]=Math.max(l[1],b);else out.push([a,b,kind[q]])}
+    return c[j]=out},
+  render(p){
+    const cv=$('#c11'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+    if(W<60||H<60)return;
+    if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+    const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+    const muted=col('muted'),line=col('line'),frost=col('frost'),leaf=col('leaf'),ink=col('ink'),berry=col('berry');
+    if(this.err){x.fillStyle=muted;x.font='15px Inter,sans-serif';x.textAlign='center';x.fillText(this.err,W/2,H/2,W-40);$('#r11').innerHTML=`<p class="note">${esc(this.err)}</p>`;return}
+    const two=this.part===2,S=this.S,prog=this.prog,n=prog.length,k=Math.min(n,Math.floor(p)),f=k<n?p-k:0,done=p>=n;
+    // Raderna står uppifrån och ned. Rad i verkar mellan nivå i och nivå i+1.
+    const zoom=this.part===2&&H>=300,top=44,bot=H-(zoom?92:20),rowH=(bot-top)/n,Y=i=>top+rowH*i;
+    x.font='12px "JetBrains Mono",monospace';
+    const tw=Math.max(...prog.map(q=>x.measureText(q.text).width)),lab=rowH>=13&&tw<W*.45;
+    const x0=lab?tw+30:20,x1=W-20;
+    let[lo,hi]=two?S.r2:S.r1;const pad=(hi-lo)*.06||5;lo-=pad;hi+=pad;
+    const X=v=>x0+(v-lo)/(hi-lo)*(x1-x0);
+    // Talaxeln överst.
+    x.font='12px Inter,sans-serif';x.textAlign='center';
+    const want=Math.max(2,Math.floor((x1-x0)/(x.measureText(fmt(Math.max(Math.abs(lo),Math.abs(hi)))).width+28)));
+    let st=10**Math.floor(Math.log10((hi-lo)/want));for(const m of[1,2,5,10])if((hi-lo)/(st*m)<=want){st*=m;break}
+    x.lineWidth=1;
+    for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st){const px=X(v);x.strokeStyle=line;x.beginPath();x.moveTo(px,top-8);x.lineTo(px,bot);x.stroke();x.fillStyle=muted;x.fillText(fmt(v),px,top-16)}
+    const cur=done?-1:two?n-1-k:k;
+    for(let i=0;i<n;i++){const q=prog[i],ya=Y(i),yb=Y(i+1),ym=(ya+yb)/2;
+      if(i===cur){x.fillStyle=col(two?'frost':'berry');x.globalAlpha=.08;x.fillRect(lab?8:0,ya,W-(lab?16:0),rowH);x.globalAlpha=1}
+      if(lab){x.font='12px "JetBrains Mono",monospace';x.textAlign='right';x.fillStyle=i===cur?ink:muted;
+        x.globalAlpha=!two&&i<k&&!S.ran[i]?.45:1;x.fillText(q.text,x0-16,ym+4);x.globalAlpha=1}
+      // Villkorets gräns: ett streckat märke, och en liten pil åt det håll där raden körs.
+      if(q.cond&&q.cond.T>=lo&&q.cond.T<=hi&&rowH>=4){const px=X(q.cond.T),d=q.cond.less?-1:1;
+        x.strokeStyle=muted;x.globalAlpha=.7;x.lineWidth=1;x.setLineDash([3,3]);x.beginPath();x.moveTo(px,ya+1);x.lineTo(px,yb-1);x.stroke();x.setLineDash([]);
+        if(rowH>=10){x.beginPath();x.moveTo(px,ym);x.lineTo(px+d*9,ym);x.moveTo(px+d*6,ym-3);x.lineTo(px+d*9,ym);x.lineTo(px+d*6,ym+3);x.stroke()}
+        x.globalAlpha=1}}
+    if(!two){
+      // Del 1: punkten vandrar nedåt. Röd linje: raden kördes. Grå lodrät linje: raden hoppades över.
+      const xs=S.xs;x.lineCap='round';
+      for(let i=0;i<Math.min(k+1,n);i++){const t=i<k?1:f;if(t<=0)break;
+        const ax=X(xs[i]),ay=Y(i),bx=X(xs[i+1]),by=Y(i+1);
+        x.strokeStyle=S.ran[i]?berry:muted;x.globalAlpha=S.ran[i]?.85:.55;x.lineWidth=S.ran[i]?2.5:1.5;
+        x.beginPath();x.moveTo(ax,ay);x.lineTo(ax+(bx-ax)*t,ay+(by-ay)*t);x.stroke()}
+      x.fillStyle=berry;x.globalAlpha=.55;for(let i=0;i<=k;i++){x.beginPath();x.arc(X(xs[i]),Y(i),2.5,0,7);x.fill()}x.globalAlpha=1;
+      const cx=k<n?X(xs[k])+(X(xs[k+1])-X(xs[k]))*f:X(xs[n]),cy=k<n?Y(k)+rowH*f:Y(n);
+      x.shadowColor=berry;x.shadowBlur=12;x.beginPath();x.arc(cx,cy,6,0,7);x.fill();x.shadowBlur=0}
+    else{
+      // Del 2: nivåerna fylls i nerifrån och upp. Blått kommer från en rad som gjordes ogjord, grönt från en rad som hoppades över.
+      const key=`${W},${lo},${hi}`,shown=n-k;
+      for(let j=n;j>=Math.max(0,shown-1);j--){const a=j>=shown?1:f;if(a<=0)continue;
+        const y=Y(j),bh=j===0&&done?Math.min(14,Math.max(4,rowH*.6)):Math.min(9,Math.max(2,rowH*.42));
+        x.globalAlpha=a;
+        for(const[px0,px1,kd]of this.spans(j,X,key)){x.fillStyle=kd===2?leaf:frost;x.fillRect(px0,y-bh/2,px1-px0,bh)}}
+      x.globalAlpha=1;
+      // Förstoring av den översta färdiga nivån, med egen skala, så att smala intervall syns.
+      if(zoom){const jz=Math.max(0,shown),iv=S.rows[jz].iv,a=iv[0],b=iv[iv.length-1],zp=Math.max(1,(b-a)*.04),za=a-zp,zb=b+zp;
+        const ZX=v=>x0+(v-za)/(zb-za)*(x1-x0),zy=H-34;
+        x.strokeStyle=line;x.lineWidth=1;x.beginPath();x.moveTo(lab?8:0,H-80);x.lineTo(W-(lab?8:0),H-80);x.stroke();
+        x.font='12px Inter,sans-serif';x.fillStyle=muted;
+        x.textAlign='left';x.fillText(fmt(a),x0,H-60);x.textAlign='right';x.fillText(fmt(b),x1,H-60);
+        if(lab){x.fillText(jz===n?'förstoring: slutet':jz===0?'förstoring: svaret':`förstoring: före rad ${jz+1}`,x0-16,zy+4)}
+        for(const[px0,px1,kd]of this.spans(jz,ZX,`${W}`,'zcache')){x.fillStyle=kd===2?leaf:frost;x.fillRect(px0,zy-9,px1-px0,18)}}}
+    // Avläsningen.
+    let body;
+    if(!two){
+      const val=S.xs[k],nRan=S.ran.slice(0,k).filter(Boolean).length,a0=Math.max(0,Math.min(k-4,n-9)),a1=Math.min(n,a0+9);let tape='';
+      for(let i=a0;i<a1;i++){const res=i<k?(S.ran[i]?`→ <b>${fmt(S.xs[i+1])}</b>`:'<span style="color:var(--muted)">hoppas över</span>'):'';
+        tape+=`<div${i===cur?' class="now"':''}><span style="color:var(--muted)">${i+1}</span> ${esc(prog[i].text)} ${res}</div>`}
+      body=`<p class="lbl">Del 1: kör programmet framåt från 2026</p>
+        <div class="big" style="color:var(--${done?'berry':'ink'})">${fmt(val)}</div>
+        <p class="lbl">${done?'platsen där föremål 2026 ligger':`acc efter ${fmt(k)} av ${fmt(n)} rader`}</p>
+        <div class="row" style="margin-top:10px"><span class="chip p1">körda: ${fmt(nRan)}</span><span class="chip p1">överhoppade: ${fmt(k-nRan)}</span></div>
+        <div class="tape">${tape}</div>
+        <p class="note">Röd linje: raden kördes. Grå lodrät linje: villkoret stämde inte, så acc är oförändrat. Streckade märken är villkorens gränser, och pilen pekar åt det håll där raden körs. En spegling c − acc kastar punkten till andra sidan om c/2.</p>`}
+    else{
+      const j=n-k,r=S.rows[j],m=r.kind.length,show=Math.min(m,12);let list='';
+      for(let q=0;q<show;q++){const a=r.iv[2*q],b=r.iv[2*q+1];list+=`<span style="color:var(--${r.kind[q]===2?'leaf':'frost'})">${a===b?fmt(a):`${fmt(a)}–${fmt(b)}`}</span>${q<show-1?' · ':''}`}
+      if(m>show)list+=` … och ${fmt(m-show)} till`;
+      body=`<p class="lbl">Del 2: baklänges från 2026</p>
+        <div class="big" style="color:var(--${done?'frost':'ink'})">${fmt(S.count(r))}</div>
+        <p class="lbl">${done?'platser som ger föremål 2026':j===n?'bara slutvärdet 2026':`värden före rad ${j+1} som slutar på 2026`}</p>
+        <div class="row" style="margin-top:10px"><span class="chip p2">${fmt(m)} intervall</span><span class="chip p2">${fmt(k)} av ${fmt(n)} rader ogjorda</span></div>
+        <div class="tape">${list}</div>
+        <p class="note">Gå baklänges och fråga vid varje rad vilka värden före raden som hamnar i mängden efter den. Blått: raden kördes, så den görs ogjord och klipps till sidan där villkoret gäller. Grönt: raden hoppades över, så värdet var redan i mängden och på andra sidan gränsen. Intervall som överlappar eller ligger kant i kant slås ihop, och svaret är summan av längderna.</p>`}
+    $('#r11').innerHTML=body;
+  }
 }};
 
 let cur=null;
@@ -1135,7 +1288,7 @@ $('#c5').addEventListener('click',e=>{const d=days[5],g=d.geo;if(!g)return;const
 $('#k5').addEventListener('click',e=>{const k=e.target.closest('button[data-i]');if(k)days[5].press(+k.dataset.i)});
 $('#ks5').onclick=()=>days[5].reset0();
 
-const route=()=>{const m=/^#dag-(\d+)$/.exec(location.hash),id=m&&days[m[1]]?m[1]:'10';
+const route=()=>{const m=/^#dag-(\d+)$/.exec(location.hash),id=m&&days[m[1]]?m[1]:'11';
   document.querySelectorAll('.day').forEach(s=>s.classList.toggle('on',s.id==='d'+id));
   document.querySelectorAll('.door[data-d]').forEach(a=>a.dataset.d===id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   if(cur&&cur!==days[id])cur.playing=false;cur=days[id];cur.playing=!reduced&&cur.p<cur.max;cur.draw()};

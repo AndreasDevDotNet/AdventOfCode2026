@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AoC 2026 i bilder</title>
+<script>
+// Sätt sparat tema innan sidan ritas, så att det inte blinkar ljust i ett mörkt rum.
+(()=>{const h=document.documentElement;h.dataset.hostTheme=h.getAttribute('data-theme')||'';let t=null;try{t=localStorage.getItem('aoc26-theme')}catch(e){}if(t==='light'||t==='dark')h.setAttribute('data-theme',t)})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500&display=swap">
 <style>
@@ -24,6 +28,11 @@ body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-s
 .wrap{max-width:1240px;margin:0 auto}
 h1{font:700 clamp(32px,5vw,48px)/1.05 Outfit,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
 .top p{margin:0 0 22px;color:color-mix(in srgb,var(--snow) 78%,transparent);max-width:60ch}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px 20px;flex-wrap:wrap}
+.theme{border-color:color-mix(in srgb,var(--snow) 30%,transparent)}
+.theme button{min-height:36px;padding:0 12px;font-size:14px;background:transparent;color:var(--snow)}
+.theme button:hover{background:color-mix(in srgb,var(--snow) 12%,transparent)}
+.theme button[aria-pressed=true]{background:var(--snow);color:var(--pine)}
 .doors{display:flex;flex-wrap:wrap;gap:10px}
 .door{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;min-width:150px;padding:10px 16px 12px;border-radius:12px 12px 0 0;color:var(--snow);text-decoration:none;background:color-mix(in srgb,var(--snow) 9%,transparent);border:1px solid color-mix(in srgb,var(--snow) 18%,transparent);border-bottom:0}
 .door b{font:700 30px/1 Outfit,sans-serif}
@@ -94,7 +103,10 @@ svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
 <body>
 <header class="band top">
   <div class="wrap">
-    <h1>AoC 2026 i bilder</h1>
+    <div class="head">
+      <h1>AoC 2026 i bilder</h1>
+      <div class="seg theme" role="group" aria-label="Tema"><button data-t="auto">Auto</button><button data-t="light">Ljust</button><button data-t="dark">Mörkt</button></div>
+    </div>
     <p>Varje lucka visar dagens pussel medan det löses, steg för steg. Exemplen från pusslen är inlagda, och du kan klistra in ditt eget input. Det sparas bara i din webbläsare.</p>
     <nav class="doors" aria-label="Dagar">
       <a class="door" href="#dag-1" data-d="1"><b>1</b><span>Dusty Shed</span></a>
@@ -266,7 +278,15 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 const probe=$('#probe');
 const col=n=>{probe.style.color=`var(--${n})`;return getComputedStyle(probe).color};
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const fmt=n=>Math.round(n).toLocaleString('sv-SE');
+
+// Temaknappen: Auto följer systemet (eller värdsidan), Ljust och Mörkt sparas i webbläsaren.
+const themeBtns=document.querySelectorAll('.theme button');
+const setTheme=t=>{const h=document.documentElement;store.set('aoc26-theme',t==='auto'?null:t);
+  if(t==='auto'){h.dataset.hostTheme?h.setAttribute('data-theme',h.dataset.hostTheme):h.removeAttribute('data-theme')}else h.setAttribute('data-theme',t);
+  themeBtns.forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t))};
+themeBtns.forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
+setTheme(store.get('aoc26-theme')||'auto');
+const fmt=n=>(Math.round(n)||0).toLocaleString('sv-SE');
 const C='roygbv';
 const HEX={r:'#e0373f',o:'#ef8a22',y:'#e8b80e',g:'#2e9e57',b:'#2c6bd4',v:'#8a4fd0'};
 const NAME={r:'röd',o:'orange',y:'gul',g:'grön',b:'blå',v:'violett'};

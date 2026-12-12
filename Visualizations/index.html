@@ -120,7 +120,7 @@ svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
       <a class="door" href="#dag-9" data-d="9"><b>9</b><span>Peaceful Parlor</span></a>
       <a class="door" href="#dag-10" data-d="10"><b>10</b><span>Icy Expanse</span></a>
       <a class="door" href="#dag-11" data-d="11"><b>11</b><span>Sprawling Warehouse</span></a>
-      <span class="door locked"><b>12</b><span>Öppnar imorgon</span></span>
+      <a class="door" href="#dag-12" data-d="12"><b>12</b><span>Unfathomable Workshop</span></a>
     </nav>
   </div>
 </header>
@@ -264,6 +264,18 @@ svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
     <aside>
       <div class="read" id="r11"></div>
       <div class="ctrl" data-d="11"></div>
+    </aside>
+  </section>
+
+  <section class="day" id="d12">
+    <div>
+      <h2>Dag 12: Unfathomable Workshop</h2>
+      <p class="lede">Verkstaden är rum T. Varje rum har två ritningar: en layout gjord av andra rum, och en labyrint. Efter åtta expansioner är kartan miljontals rutor i sida, så den byggs aldrig. I stället sammanfattas varje rum i en tabell över vad det kostar att gå mellan dess fyra dörrar. Första nivån räknas ut ur labyrinterna med BFS. Varje nivå ovanför räknas med Dijkstra över layouten, där en cell kostar det som nivån under säger. Bilden visar T:s layout på varje nivå medan Dijkstra sprider sig från vänsterkanten mot högerkanten.</p>
+      <div class="fig sq"><canvas id="c12" role="img" aria-label="Rum T:s layout, där Dijkstra går från dörr till dörr nivå för nivå"></canvas></div>
+    </div>
+    <aside>
+      <div class="read" id="r12"></div>
+      <div class="ctrl" data-d="12"></div>
     </aside>
   </section>
 </div></main>
@@ -460,6 +472,61 @@ function gen11(n,seed){
     if(a>=20&&a<=400&&S.rows[0].iv.length>=12)return out.join('\n')}}
 // Ett papper som viks på mitten om och om igen. Varje vikning dubblar antalet startvärden som landar på 2026.
 function fold11(k){const out=[];for(let j=k;j>=1;j--){const w=2**j-1;out.push(`acc = ${2*2026+w} - acc if acc > ${2026+(w-1)/2}`)}return out.join('\n')}
+
+// Dag 12. Sidor medurs: 0 upp, 1 höger, 2 ned, 3 vänster. Motsatt sida är (s+2)%4.
+const EX12=`Room "T":\n\n92tt9\n2929t\nTTt2T\nttt29\n99t9t\n\n##.##\n##..#\n..#..\n#...#\n##.##\n\nRoom "t":\n\nt9tt9\n9t2tt\nt9t9t\ntt22t\n9tt29\n\n##.##\n##..#\n..#..\n#..##\n##.##\n\nRoom "9":\n\n92229\nttt9t\nt2ttt\nt9t29\n9tt9t\n\n##.##\n###.#\n..#..\n#.###\n##.##\n\nRoom "2":\n\n92299\n222t2\n222t2\n9t222\n29229\n\n##.##\n#..##\n..#..\n##..#\n##.##`;
+const ST12=[[-1,0],[0,1],[1,0],[0,-1]];
+function parse12(t){
+  const parts=t.replace(/\r/g,'').split(/Room "(.)":/),rooms={};
+  if(parts.length<3)return{err:'Hittade inga rum. Varje rum börjar med en rad som Room "T":'};
+  let N=0;
+  for(let i=1;i<parts.length;i+=2){const name=parts[i],ls=parts[i+1].split('\n').map(s=>s.trim()).filter(Boolean);
+    N=N||ls[0].length;
+    if(ls.length!==2*N||ls.some(s=>s.length!==N))return{err:`Rum ${name} ska ha två ritningar på ${N}×${N} tecken.`};
+    const layout=ls.slice(0,N),maze=ls.slice(N);
+    if(maze.some(s=>/[^#.]/.test(s)))return{err:`Labyrinten i rum ${name} får bara innehålla # och .`};
+    rooms[name]={layout,maze}}
+  if(N<3||N%2===0)return{err:'Ritningarna ska vara kvadratiska med udda sida, så att dörrarna hamnar mitt på.'};
+  if(!rooms.T)return{err:'Rum T saknas, och verkstaden är ett rum T.'};
+  for(const[n,r]of Object.entries(rooms))for(const s of r.layout)for(const ch of s)if(!rooms[ch])return{err:`Rum ${n} hänvisar till rum ${ch}, som inte finns.`};
+  return{rooms,N}}
+// Nivå 0: avståndet mellan varje par av dörrar i ett rums labyrint (BFS).
+function maze12(maze,N){const h=N>>1,doors=[[0,h],[h,N-1],[N-1,h],[h,0]],tab=[];
+  for(let a=0;a<4;a++){const d=new Int32Array(N*N).fill(-1),q=[doors[a][0]*N+doors[a][1]];d[q[0]]=0;
+    for(let i=0;i<q.length;i++){const r=q[i]/N|0,c=q[i]%N;for(const[dr,dc]of ST12){const y=r+dr,x=c+dc;
+      if(y>=0&&y<N&&x>=0&&x<N&&maze[y][x]==='.'&&d[y*N+x]<0){d[y*N+x]=d[q[i]]+1;q.push(y*N+x)}}}
+    tab.push(doors.map(([r,c])=>d[r*N+c]<0?Infinity:d[r*N+c]))}
+  return tab}
+// Rutorna på kortaste vägen mellan två dörrar i en labyrint, för att rita vägen på första nivån.
+function mazePath12(maze,N,a,b){const h=N>>1,doors=[[0,h],[h,N-1],[N-1,h],[h,0]],s=doors[a][0]*N+doors[a][1],g=doors[b][0]*N+doors[b][1],pr=new Int32Array(N*N).fill(-2),q=[s];pr[s]=-1;
+  for(let i=0;i<q.length&&pr[g]===-2;i++){const r=q[i]/N|0,c=q[i]%N;for(const[dr,dc]of ST12){const y=r+dr,x=c+dc;
+    if(y>=0&&y<N&&x>=0&&x<N&&maze[y][x]==='.'&&pr[y*N+x]===-2){pr[y*N+x]=q[i];q.push(y*N+x)}}}
+  const out=[];for(let v=g;v>=0;v=pr[v])out.push(v);return out.reverse()}
+// Dijkstra över en layout. Nod = (cell, sida) = ((r*N+c)*4+sida). Startar från alla celler längs sidan 'from'.
+function dijk12(layout,below,N,from,trace){
+  const M=N*N*4,dist=new Float64Array(M).fill(Infinity),prev=trace?new Int32Array(M).fill(-1):null,order=[],od=[];
+  const hk=[],hv=[];
+  const push=(k,v)=>{let i=hk.length;hk.push(k);hv.push(v);while(i>0){const p=(i-1)>>1;if(hk[p]<=k)break;hk[i]=hk[p];hv[i]=hv[p];i=p}hk[i]=k;hv[i]=v};
+  const pop=()=>{const k=hk[0],v=hv[0],lk=hk.pop(),lv=hv.pop();if(hk.length){let i=0;for(;;){let c=2*i+1;if(c>=hk.length)break;if(c+1<hk.length&&hk[c+1]<hk[c])c++;if(hk[c]>=lk)break;hk[i]=hk[c];hv[i]=hv[c];i=c}hk[i]=lk;hv[i]=lv}return[k,v]};
+  const relax=(v,d,p)=>{if(d<dist[v]){dist[v]=d;if(prev)prev[v]=p;push(d,v)}};
+  const edge=s=>Array.from({length:N},(_,i)=>s===0?[0,i]:s===1?[i,N-1]:s===2?[N-1,i]:[i,0]);
+  for(const[r,c]of edge(from))relax((r*N+c)*4+from,0,-1);
+  while(hk.length){const[d,v]=pop();if(d>dist[v])continue;if(trace){order.push(v);od.push(d)}
+    const side=v&3,cell=v>>2,r=cell/N|0,c=cell%N,t=below[layout[r][c]][side];
+    for(let o=0;o<4;o++)if(o!==side&&t[o]<Infinity)relax(cell*4+o,d+t[o],v);
+    const y=r+ST12[side][0],x=c+ST12[side][1];if(y>=0&&y<N&&x>=0&&x<N)relax((y*N+x)*4+((side+2)&3),d+1,v)}
+  const row=[0,1,2,3].map(s=>Math.min(...edge(s).map(([r,c])=>dist[(r*N+c)*4+s])));
+  return trace?{row,dist,prev,order,od}:{row}}
+function solve12(rooms,N,L){
+  const names=Object.keys(rooms),costs=[{}],trace=[null];
+  for(const n of names)costs[0][n]=maze12(rooms[n].maze,N);
+  for(let l=1;l<=L;l++){const cur={};
+    for(const n of names)cur[n]=[0,1,2,3].map(s=>{const tr=dijk12(rooms[n].layout,costs[l-1],N,s,n==='T'&&s===3);
+      // T från vänster sparas med ordning och föregångare, så att sökningen och vägen kan ritas.
+      if(tr.order){let best=Infinity,tgt=-1;for(let r=0;r<N;r++){const v=(r*N+N-1)*4+1;if(tr.dist[v]<best){best=tr.dist[v];tgt=v}}trace.push({...tr,tgt,ans:best})}
+      return tr.row});
+    costs.push(cur)}
+  return{costs,trace,N,L}}
 
 const days={
 1:{
@@ -1272,6 +1339,72 @@ const days={
         <p class="note">Gå baklänges och fråga vid varje rad vilka värden före raden som hamnar i mängden efter den. Blått: raden kördes, så den görs ogjord och klipps till sidan där villkoret gäller. Grönt: raden hoppades över, så värdet var redan i mängden och på andra sidan gränsen. Intervall som överlappar eller ligger kant i kant slås ihop, och svaret är summan av längderna.</p>`}
     $('#r11').innerHTML=body;
   }
+},
+12:{
+  presets:{'Exemplet (fyra rum, åtta expansioner)':EX12},
+  base:()=>.45,
+  load(t){const r=parse12(t);this.err=r.err||null;this.img=null;this.paths={};if(!this.err){this.rooms=r.rooms;this.S=solve12(r.rooms,r.N,9)}this.max=this.err?0:this.S.L},
+  // Första nivåns bild: T:s layout med varje rums labyrint insatt. Ritas en gång och sparas.
+  mazeImage(W,H,dpr,ox,oy,ts,wall){const key=`${W},${H},${dpr},${wall}`;if(this.img&&this.img.key===key)return this.img.cv;
+    const N=this.S.N,cv=document.createElement('canvas');cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+    const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle=wall;
+    const lay=this.rooms.T.layout;
+    for(let R=0;R<N;R++)for(let C=0;C<N;C++){const m=this.rooms[lay[R][C]].maze;
+      for(let r=0;r<N;r++){let c=0;while(c<N){if(m[r][c]!=='#'){c++;continue}let e=c;while(e<N&&m[r][e]==='#')e++;
+        x.fillRect(ox+(C*N+c)*ts,oy+(R*N+r)*ts,(e-c)*ts+.4,ts+.4);c=e}}}
+    this.img={key,cv};return cv},
+  render(p){
+    const cv=$('#c12'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+    if(W<60||H<60)return;
+    if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+    const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+    const muted=col('muted'),line=col('line'),frost=col('frost'),leaf=col('leaf'),ink=col('ink'),berry=col('berry');
+    if(this.err){x.fillStyle=muted;x.font='15px Inter,sans-serif';x.textAlign='center';x.fillText(this.err,W/2,H/2,W-40);$('#r12').innerHTML=`<p class="note">${esc(this.err)}</p>`;return}
+    const S=this.S,N=S.N,L=S.L,li=Math.max(0,Math.ceil(p)-1),l=li+1,f=Math.min(1,p-li),tr=S.trace[l],done=f>=1,h=N>>1;
+    const size=Math.min(W,H)-56,cs=size/N,ts=cs/N,ox=(W-size)/2,oy=(H-size)/2,lay=this.rooms.T.layout;
+    const DOOR=[[0,h],[h,N-1],[N-1,h],[h,0]];
+    const pt=v=>{const s=v&3,cell=v>>2,r=cell/N|0,c=cell%N;return[ox+c*cs+(DOOR[s][1]+.5)*ts,oy+r*cs+(DOOR[s][0]+.5)*ts]};
+    // Bakgrund: på första nivån de riktiga labyrinterna, därefter celler där varje cell är ett helt rum från nivån under.
+    if(l===1){x.globalAlpha=.5;x.drawImage(this.mazeImage(W,H,dpr,ox,oy,ts,ink),0,0,W,H);x.globalAlpha=1;
+      x.strokeStyle=line;x.lineWidth=1;for(let i=0;i<=N;i++){x.beginPath();x.moveTo(ox+i*cs,oy);x.lineTo(ox+i*cs,oy+size);x.moveTo(ox,oy+i*cs);x.lineTo(ox+size,oy+i*cs);x.stroke()}}
+    else{const below=S.costs[l-1];x.textAlign='center';x.textBaseline='middle';x.font=`700 ${Math.max(9,Math.min(30,cs*.42))}px Outfit,sans-serif`;
+      for(let r=0;r<N;r++)for(let c=0;c<N;c++){const X0=ox+c*cs,Y0=oy+r*cs,t=below[lay[r][c]];
+        x.strokeStyle=line;x.lineWidth=1;x.strokeRect(X0+1.5,Y0+1.5,cs-3,cs-3);
+        if(cs>=16){x.fillStyle=muted;x.globalAlpha=.5;x.fillText(lay[r][c],X0+cs/2,Y0+cs/2+1);x.globalAlpha=1}
+        if(cs>=12)for(let s=0;s<4;s++)if([0,1,2,3].some(o=>o!==s&&t[s][o]<Infinity)){const[px,py]=pt((r*N+c)*4+s);x.fillStyle=muted;x.beginPath();x.arc(px,py,1.6,0,7);x.fill()}}
+      x.textBaseline='alphabetic'}
+    // Ingång till vänster, mottagningen till höger.
+    x.lineWidth=4;x.lineCap='round';x.strokeStyle=berry;x.beginPath();x.moveTo(ox-10,oy);x.lineTo(ox-10,oy+size);x.stroke();
+    x.strokeStyle=leaf;x.beginPath();x.moveTo(ox+size+10,oy);x.lineTo(ox+size+10,oy+size);x.stroke();
+    x.font='12px Inter,sans-serif';x.fillStyle=muted;x.textAlign='left';x.fillText('in',ox-14,oy-10);x.textAlign='right';x.fillText('ut',ox+size+14,oy-10);
+    // Noderna som Dijkstra har gjort klara, i den ordning de blev klara. De senaste lyser starkare.
+    const n=tr.order.length,shown=done?n:Math.floor(f*n),rr=Math.max(1.4,Math.min(4.5,cs*.07));
+    x.fillStyle=frost;
+    for(let i=0;i<shown;i++){const[px,py]=pt(tr.order[i]);x.globalAlpha=!done&&i>shown-4*N?1:.55;x.beginPath();x.arc(px,py,rr,0,7);x.fill()}
+    x.globalAlpha=1;
+    // Kortaste vägen, när nivån är klar.
+    if(done&&tr.tgt>=0){const path=[];for(let v=tr.tgt;v>=0;v=tr.prev[v])path.push(v);path.reverse();
+      x.strokeStyle=berry;x.lineWidth=l===1?Math.max(1.6,Math.min(4,ts*.3)):2.6;x.lineJoin='round';x.shadowColor=berry;x.shadowBlur=8;x.beginPath();
+      let[sx,sy]=pt(path[0]);x.moveTo(ox-10,sy);x.lineTo(sx,sy);
+      for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],[bx,by]=pt(b);
+        if(a>>2===b>>2){const cell=a>>2,r=cell/N|0,c=cell%N;
+          if(l===1){const k=`${lay[r][c]}${a&3}${b&3}`,tiles=this.paths[k]||(this.paths[k]=mazePath12(this.rooms[lay[r][c]].maze,N,a&3,b&3));
+            for(const q of tiles)x.lineTo(ox+c*cs+(q%N+.5)*ts,oy+r*cs+((q/N|0)+.5)*ts)}
+          else x.quadraticCurveTo(ox+c*cs+cs/2,oy+r*cs+cs/2,bx,by)}
+        else x.lineTo(bx,by)}
+      const[ex,ey]=pt(path[path.length-1]);x.lineTo(ox+size+10,ey);x.stroke();x.shadowBlur=0}
+    // Avläsningen.
+    const side=N**(l+1),exp=l-1;let tape='';
+    for(let k=1;k<=L;k++)tape+=`<div${k===l&&!done?' class="now"':''}><span style="color:var(--muted)">${k-1} exp.</span> ${k<l||(k===l&&done)?`<b>${fmt(S.trace[k].ans)}</b>`:'<i>…</i>'}</div>`;
+    $('#r12').innerHTML=`<p class="lbl">Nivå ${l} av ${L}: ${exp===0?'inga expansioner, bara labyrinterna':`${exp} expansion${exp===1?'':'er'}`}</p>
+      <div class="big" style="color:var(--${done&&l===L?'berry':'ink'})">${fmt(done?tr.ans:shown?tr.od[shown-1]:0)}</div>
+      <p class="lbl">${done?(l===L?'svaret: färst steg från vänster kolumn till höger':'färst steg från vänster till höger på den här nivån'):'så långt har Dijkstra nått'}</p>
+      <div class="row" style="margin-top:10px"><span class="chip p1">kartan: ${fmt(side)} rutor i sida</span><span class="chip p2">${fmt(shown)} av ${fmt(n)} dörrar klara</span></div>
+      <div class="tape">${tape}</div>
+      <p class="note">${l===1
+        ?'På första nivån är cellerna de riktiga labyrinterna, och bilden är hela kartan utan expansioner. Varje blå prick är en dörr som Dijkstra har nått. Den röda linjen är kortaste vägen, och den går gärna upp och ned genom rummen i stället för rakt fram.'
+        :`Här är varje cell ett helt rum från nivån under, ${fmt(N**l)} rutor i sida, alldeles för stort att rita. Dijkstra vet bara vad det kostar att gå mellan cellens dörrar, och de kostnaderna växer ungefär ${N} gånger per nivå. En sida utan grå prick går inte att nå från rummets andra dörrar. Metoden räknar varje sida av ett rum som en enda dörr, och på pusslets data ger det rätt svar.`}</p>`;
+  }
 }};
 
 let cur=null;
@@ -1308,7 +1441,7 @@ $('#c5').addEventListener('click',e=>{const d=days[5],g=d.geo;if(!g)return;const
 $('#k5').addEventListener('click',e=>{const k=e.target.closest('button[data-i]');if(k)days[5].press(+k.dataset.i)});
 $('#ks5').onclick=()=>days[5].reset0();
 
-const route=()=>{const m=/^#dag-(\d+)$/.exec(location.hash),id=m&&days[m[1]]?m[1]:'11';
+const route=()=>{const m=/^#dag-(\d+)$/.exec(location.hash),id=m&&days[m[1]]?m[1]:'12';
   document.querySelectorAll('.day').forEach(s=>s.classList.toggle('on',s.id==='d'+id));
   document.querySelectorAll('.door[data-d]').forEach(a=>a.dataset.d===id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   if(cur&&cur!==days[id])cur.playing=false;cur=days[id];cur.playing=!reduced&&cur.p<cur.max;cur.draw()};
